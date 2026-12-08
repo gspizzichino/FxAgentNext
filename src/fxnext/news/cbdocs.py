@@ -40,9 +40,8 @@ def canonical_url(url: str) -> str:
 
     parts = urllib.parse.urlsplit(url.strip())
     scheme = "https" if parts.scheme in ("http", "https", "") else parts.scheme
-    return urllib.parse.urlunsplit(
-        (scheme, (parts.hostname or "").lower(), parts.path, parts.query, "")
-    )
+    path = re.sub(r"/{2,}", "/", parts.path)  # the ECB feed writes ".eu//press/..."
+    return urllib.parse.urlunsplit((scheme, (parts.hostname or "").lower(), path, parts.query, ""))
 
 
 def published_at(value: str) -> datetime | None:

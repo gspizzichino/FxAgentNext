@@ -97,7 +97,7 @@ def known_documents(root: Path) -> dict[str, dict[str, Any]]:
             continue
         for key in (body.get("doc_url"), body.get("source_url")):
             if key:
-                out[str(key)] = rec
+                out[cbdocs.canonical_url(str(key))] = rec
     return out
 
 

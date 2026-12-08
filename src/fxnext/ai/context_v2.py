@@ -63,20 +63,21 @@ CAL_MINUTES = {
     "USD": ("fomc meeting minutes",),
     "EUR": ("monetary policy meeting accounts",),
 }
-# Where the policy discussion starts in long texts (the head is the staff review)
-ANCHORS: dict[tuple[str, str], tuple[str, ...]] = {
+# Where the policy discussion is in long texts (the head is the staff review).
+# (pattern, characters kept before the match): the Fed's "Committee Policy Actions"
+# closes the participants' policy discussion, so the excerpt ends around it.
+ANCHORS: dict[tuple[str, str], tuple[tuple[str, int], ...]] = {
     ("fed", "minutes"): (
-        r"Participants['’] Views on Current Conditions",
-        r"Committee Policy Actions?",
-        r"In their consideration of monetary policy",
+        (r"Participants['’] Views on Current Conditions", 0),
+        (r"Committee Policy Actions?", 4_500),
     ),
     # ECB accounts: the stance discussion comes after a long economic analysis
     ("ecb", "minutes"): (
-        r"Monetary policy stance and policy considerations",
-        r"Monetary policy stance",
-        r"Governing Council['’]s discussion",
+        (r"Monetary policy stance and policy considerations", 0),
+        (r"Monetary policy stance", 0),
+        (r"Governing Council['’]s discussion", 0),
     ),
-    ("boj", "minutes"): (r"Opinions on Monetary Policy",),
+    ("boj", "minutes"): ((r"Opinions on Monetary Policy", 0),),
 }
 
 
@@ -182,10 +183,11 @@ def excerpt(doc: Doc, budget: int) -> tuple[str, bool]:
     text = doc.text
     if len(text) <= budget:
         return text, False
-    for pattern in ANCHORS.get((doc.bank, doc.doc_type), ()):
+    for pattern, before in ANCHORS.get((doc.bank, doc.doc_type), ()):
         m = re.search(pattern, text, re.I)
         if m:
-            return text[m.start() : m.start() + budget], True
+            start = max(0, m.start() - before)
+            return text[start : start + budget], True
     return text[:budget], True
 
 

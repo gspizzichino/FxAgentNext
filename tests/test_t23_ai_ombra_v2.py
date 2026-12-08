@@ -658,3 +658,26 @@ def test_ecb_account_excerpt_starts_at_the_policy_stance(tmp_path: Path) -> None
     (doc,) = c2.available_documents(root, T0)
     cut, is_cut = c2.excerpt(doc, 6000)
     assert is_cut and cut.startswith("Monetary policy stance and policy considerations")
+
+
+def test_fed_minutes_without_views_header_end_at_policy_actions(tmp_path: Path) -> None:
+    root = tmp_path / "news"
+    text = (
+        "Staff review " * 2000
+        + "policy discussion " * 300
+        + "Committee Policy Actions "
+        + "Attendance list " * 1000
+    )
+    _put_doc(
+        root, "fed", "USD", "minutes", T0 - timedelta(days=5), T0 - timedelta(days=5), text=text
+    )
+    (doc,) = c2.available_documents(root, T0)
+    cut, _ = c2.excerpt(doc, 6000)
+    assert "policy discussion" in cut and cut.index("Committee Policy Actions") == 4500
+
+
+def test_canonical_url_folds_double_slashes() -> None:
+    assert (
+        cbdocs.canonical_url("https://www.ecb.europa.eu//press/accounts/x.en.html")
+        == "https://www.ecb.europa.eu/press/accounts/x.en.html"
+    )
