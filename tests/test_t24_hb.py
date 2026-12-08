@@ -35,7 +35,7 @@ from fxnext.news import cbdocs
 from fxnext.news.archive import Snapshot, store
 
 DOC = Path(__file__).resolve().parents[1] / "docs" / "M15-prereg-hb-cbcomm-001-congelato.md"
-FROZEN_PROMPT_SHA = "cb78073b14cad9921d2e14a79820748d277f3e5207194608850d7de29faa9b8f"
+FROZEN_PROMPT_SHA = "9d1aa000f7d4fa7cde699a7b6143fc360dd995c097b69a689945c6c1722f5411"
 T0 = datetime(2026, 12, 9, 12, tzinfo=UTC)
 
 
@@ -48,6 +48,30 @@ def test_frozen_document_and_prompt_are_unchanged() -> None:
     end = text.index("\n```", start)
     assert text[start:end] == SYSTEM_PROMPT  # byte for byte the frozen appendix A
     assert prompt_sha() == PROMPT_SHA == FROZEN_PROMPT_SHA
+
+
+def test_schema_matches_appendix_a_and_api_union_limit() -> None:
+    """Appendix A: {value: int|null, direction?: int, reason_if_null: str|null, quotes}.
+
+    The API accepts at most 16 parameters with unions (anyOf or type arrays).
+    """
+    from fxnext.ai.hb.prompt import answer_schema
+
+    schema = answer_schema()
+    unions = 0
+    for name in COMPONENTS:
+        comp = schema["properties"][name]
+        assert comp["additionalProperties"] is False
+        assert set(comp["required"]) == {
+            "value",
+            "reason_if_null",
+            "quotes_current",
+            "quotes_previous",
+        }
+        direction = comp["properties"]["direction"]
+        assert direction == {"type": "integer", "enum": [-1, 0, 1]}  # optional, never null
+        unions += sum(1 for p in comp["properties"].values() if "anyOf" in p)
+    assert unions == 12 <= 16
 
 
 # ------------------------------------------------------------------ components and quotes
@@ -66,13 +90,15 @@ def _comp(
     reason: str | None = None,
     direction: int | None = None,
 ) -> dict[str, Any]:
-    return {
+    out: dict[str, Any] = {
         "value": value,
-        "direction": direction,
         "reason_if_null": reason,
         "quotes_current": qc or [],
         "quotes_previous": qp or [],
     }
+    if direction is not None:
+        out["direction"] = direction
+    return out
 
 
 def _answer(**over: Any) -> dict[str, Any]:

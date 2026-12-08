@@ -72,7 +72,13 @@ CHANGE_COMPONENTS = ("tone_change", "forward_guidance_change")
 
 
 def answer_schema() -> dict[str, Any]:
-    """Closed JSON schema: per component value|null, direction, reason, quotes."""
+    """Closed JSON schema, as in appendix A of the frozen document:
+    ``{value: int|null, direction?: int, reason_if_null: str|null,
+    quotes_current: [str], quotes_previous: [str]}`` per component.
+
+    ``direction`` is optional and never null (the frozen ``direction?: int``);
+    this also keeps the schema at 12 nullable fields, under the API limit of 16.
+    """
 
     def comp(lo: int, hi: int) -> dict[str, Any]:
         return {
@@ -84,14 +90,13 @@ def answer_schema() -> dict[str, Any]:
                         {"type": "null"},
                     ]
                 },
-                "direction": {"anyOf": [{"type": "integer", "enum": [-1, 0, 1]}, {"type": "null"}]},
+                "direction": {"type": "integer", "enum": [-1, 0, 1]},
                 "reason_if_null": {"anyOf": [{"type": "string"}, {"type": "null"}]},
                 "quotes_current": {"type": "array", "items": {"type": "string"}},
                 "quotes_previous": {"type": "array", "items": {"type": "string"}},
             },
             "required": [
                 "value",
-                "direction",
                 "reason_if_null",
                 "quotes_current",
                 "quotes_previous",
