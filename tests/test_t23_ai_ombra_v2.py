@@ -642,3 +642,19 @@ def test_dashboard_shows_v2_once_active(news: Path, tmp_path: Path) -> None:
     assert view["series"] == "ai-ombra-v2" and len(view["views"]) == 4
     assert view["spent"] == pytest.approx(0.5 + 0.1)
     assert series_root(out).is_dir()
+
+
+def test_ecb_account_excerpt_starts_at_the_policy_stance(tmp_path: Path) -> None:
+    root = tmp_path / "news"
+    text = (
+        "Governing Council’s discussion and monetary policy decisions. Economic analysis "
+        + WORDS * 100
+        + "Monetary policy stance and policy considerations. Members agreed "
+        + WORDS * 100
+    )
+    _put_doc(
+        root, "ecb", "EUR", "minutes", T0 - timedelta(days=5), T0 - timedelta(days=5), text=text
+    )
+    (doc,) = c2.available_documents(root, T0)
+    cut, is_cut = c2.excerpt(doc, 6000)
+    assert is_cut and cut.startswith("Monetary policy stance and policy considerations")

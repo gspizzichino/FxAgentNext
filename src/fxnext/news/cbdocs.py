@@ -30,7 +30,7 @@ from html.parser import HTMLParser
 
 EXTRACTOR_VERSION = "cb-extract-v2"
 RECORD_SCHEMA = "cb-text-v2"
-MAX_TEXT_CHARS = 60_000
+MAX_TEXT_CHARS = 150_000  # ECB accounts exceed 60k: the policy part is at the end
 DOC_TYPES = ("decision", "press_conference", "minutes", "outlook", "other")
 
 

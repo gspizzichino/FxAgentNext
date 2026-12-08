@@ -70,7 +70,12 @@ ANCHORS: dict[tuple[str, str], tuple[str, ...]] = {
         r"Committee Policy Actions?",
         r"In their consideration of monetary policy",
     ),
-    ("ecb", "minutes"): (r"Governing Council['’]s discussion", r"Monetary policy decisions"),
+    # ECB accounts: the stance discussion comes after a long economic analysis
+    ("ecb", "minutes"): (
+        r"Monetary policy stance and policy considerations",
+        r"Monetary policy stance",
+        r"Governing Council['’]s discussion",
+    ),
     ("boj", "minutes"): (r"Opinions on Monetary Policy",),
 }
 
