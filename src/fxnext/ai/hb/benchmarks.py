@@ -1,12 +1,17 @@
 """Deterministic benchmarks of model A (pre-registration, section 5).
 
 1. Rate surprise: decided rate minus the calendar forecast archived *before*
-   publication, in basis points (decisions only; not applicable to minutes).
+   publication, in basis points (decisions only; not applicable to minutes). The
+   calendar feed archived by the project has no ``actual`` field (checked on the
+   archive 2026-11-16..12-08: 5,565 records, none with an actual), so the decided rate
+   is read from the bank's own decision text (:func:`decided_rate`), the same rate
+   the calendar forecasts (see ``RATE_TITLES``).
 2. Dictionary tone change: hawkish-minus-dovish score of the current document minus
    that of the previous one, with the noun/adjective combinations of Apel and Blix
    Grimaldi (2012, Riksbank WP 261, main list), the same for the four banks.
 
-Implementation choices where the paper is not explicit (see docs/M15-hb.md):
+Implementation choices where the paper is not explicit (frozen in
+docs/M15-prereg-hb-cbcomm-002.md, section 5, with ``dictionary_sha``):
 - a combination counts when an adjective form is within ``WINDOW`` words of a noun,
   in the same sentence;
 - net score = ln((1 + hawkish) / (1 + dovish)), the "+1" form the paper attributes
@@ -113,8 +118,9 @@ def tone_change(current: str, previous: str) -> float:
 @dataclass(frozen=True)
 class RateExpectation:
     forecast: float | None  # percent, from the last calendar record before publication
-    actual: float | None  # percent, decided
+    actual: float | None  # percent, decided (from the decision text)
     forecast_received_at: str | None
+    actual_source: str = ""  # text | ""
 
     @property
     def surprise_bp(self) -> float | None:
@@ -143,6 +149,11 @@ def _records(root: Path) -> list[tuple[datetime, Any]]:
     return sorted(out, key=lambda x: x[0])
 
 
+# Calendar title of each bank's rate, and the rate read from the decision text: the
+# two must be the same rate. Fed: upper bound of the target range (the calendar
+# quotes the upper bound). ECB: main refinancing operations rate (NOT the deposit
+# facility rate, although the deposit rate is the one that steers the market; the
+# three move together). BoE: Bank Rate. BoJ: uncollateralized overnight call rate.
 RATE_TITLES = {
     "USD": ("federal funds rate",),
     "EUR": ("main refinancing rate",),
@@ -150,11 +161,66 @@ RATE_TITLES = {
     "JPY": ("boj policy rate",),
 }
 
+_NUM = r"(\d+(?:\.\d+)?(?:-\d/\d)?)"
 
-def rate_expectation(root: Path, currency: str, published_at: datetime) -> RateExpectation:
-    """Forecast from the last calendar snapshot received before publication; actual
-    from the first snapshot after it that reports one. Same calendar day (UTC) of the
-    event only, so that an older meeting is never taken."""
+
+def _number(token: str) -> float:
+    """``3-3/4`` -> 3.75, ``4`` -> 4.0, ``2.15`` -> 2.15."""
+
+    whole, _, frac = token.partition("-")
+    value = float(whole)
+    if frac:
+        num, den = frac.split("/")
+        value += int(num) / int(den)
+    return value
+
+
+_RATE_PATTERNS = {
+    "USD": re.compile(
+        r"target range for the federal funds rate (?:by [\d/ -]+percentage points? )?"
+        rf"(?:at|to) {_NUM} to {_NUM} percent",
+        re.I,
+    ),
+    "EUR": re.compile(
+        r"interest rates on the deposit facility, the main refinancing operations and the "
+        r"marginal lending facility will (?:remain unchanged at|be (?:increased|decreased|"
+        rf"reduced|lowered|raised) to) {_NUM} ?%, {_NUM} ?% and {_NUM} ?%",
+        re.I,
+    ),
+    "GBP": re.compile(
+        rf"Bank Rate (?:maintained at|increased to|reduced to|cut to|raised to) {_NUM} ?%",
+        re.I,
+    ),
+    "JPY": re.compile(
+        rf"will encourage the uncollateralized overnight call rate to (?:remain|be) at around "
+        rf"{_NUM} percent",
+        re.I,
+    ),
+}
+_RATE_GROUP = {"USD": 2, "EUR": 2, "GBP": 1, "JPY": 1}
+
+
+def decided_rate(currency: str, text: str) -> float | None:
+    """The decided rate (percent) from the bank's decision text, or None.
+
+    None when the sentence is not found or when the text gives two different values
+    (never a guess)."""
+
+    pat = _RATE_PATTERNS.get(currency)
+    if pat is None:
+        return None
+    flat = " ".join(text.split())
+    values = {_number(m.group(_RATE_GROUP[currency])) for m in pat.finditer(flat)}
+    return values.pop() if len(values) == 1 else None
+
+
+def rate_expectation(
+    root: Path, currency: str, published_at: datetime, text: str = ""
+) -> RateExpectation:
+    """Forecast from the last calendar snapshot received before publication (same
+    calendar day, UTC, of the event only, so that an older meeting is never taken);
+    actual from the decision ``text``. When only the publication day is known,
+    ``published_at`` is midnight UTC: only snapshots of the day before count."""
 
     titles = RATE_TITLES.get(currency, ())
     forecast = actual = None
@@ -173,9 +239,8 @@ def rate_expectation(root: Path, currency: str, published_at: datetime) -> RateE
                 continue
             if at < published_at and _pct(ev.get("forecast")) is not None:
                 forecast, fc_at = _pct(ev.get("forecast")), at.isoformat()
-            if at >= published_at and actual is None and _pct(ev.get("actual")) is not None:
-                actual = _pct(ev.get("actual"))
-    return RateExpectation(forecast, actual, fc_at)
+    actual = decided_rate(currency, text) if text else None
+    return RateExpectation(forecast, actual, fc_at, "text" if actual is not None else "")
 
 
 __all__ = [
@@ -184,6 +249,7 @@ __all__ = [
     "NOUNS",
     "RateExpectation",
     "counts",
+    "decided_rate",
     "dictionary_sha",
     "net_tone",
     "rate_expectation",

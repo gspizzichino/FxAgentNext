@@ -1,4 +1,4 @@
-"""Events of hb-cbcomm-001 (pre-registration, section 2), built from ``cb-text-v2``.
+"""Events of hb-cbcomm-002 (pre-registration, section 2), built from ``cb-text-v2``.
 
 An event is one scheduled communication: ``<bank>-<kind>-<YYYY-MM-DD>``, kind
 ``decision`` or ``minutes``, date of publication in the bank's time zone. The

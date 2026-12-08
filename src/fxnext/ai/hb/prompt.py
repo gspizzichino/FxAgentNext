@@ -1,7 +1,8 @@
-"""Frozen H-B prompt (appendix A of the pre-registration) and closed answer schema.
+"""H-B prompt of hb-cbcomm-002 (appendix A of its pre-registration) and closed schema.
 
-The prompt text is copied byte for byte from the frozen document; a test reads the
-document and checks it. ``PROMPT_SHA`` covers the prompt and the schema together.
+The prompt text is copied byte for byte from the document; a test reads the document
+and checks it. Against 001 only items 4 (forward guidance) and 5 (dissent) changed.
+``PROMPT_SHA`` covers the prompt and the schema together.
 """
 
 from __future__ import annotations
@@ -10,7 +11,7 @@ import hashlib
 import json
 from typing import Any
 
-PROMPT_VERSION = "hb-cbcomm-001-prompt"
+PROMPT_VERSION = "hb-cbcomm-002-prompt"
 
 SYSTEM_PROMPT = """\
 You compare two communications of the same central bank and the same kind (two rate
@@ -35,15 +36,25 @@ judgement; abstaining is correct and expected when evidence is missing).
    restrictive/accommodative than expected; +/-2 clearly so. Null if no expectation given.
 4. forward_guidance_change (-2..+2), CURRENT vs PREVIOUS, ONLY statements about the
    future path of policy rates or balance sheet (not the description of the economy).
-   0 guidance unchanged or both texts give none; +1 guidance points to a somewhat higher
-   or longer-restrictive path than before (e.g. easing bias removed, "for longer" added);
-   +2 guidance newly points to tightening or drops easing entirely; -1 guidance points
-   to a somewhat lower path (e.g. easing bias added, conditions for cuts named);
-   -2 guidance newly points to easing soon or more easing. Null if neither text contains
-   forward guidance you can quote.
+   0 both texts contain guidance you can quote and it has not changed in a verifiable
+   way; +1 guidance points to a somewhat higher or longer-restrictive path than before
+   (e.g. easing bias removed, "for longer" added); +2 guidance newly points to
+   tightening or drops easing entirely; -1 guidance points to a somewhat lower path
+   (e.g. easing bias added, conditions for cuts named); -2 guidance newly points to
+   easing soon or more easing. If the PREVIOUS text had guidance and the CURRENT text
+   is complete but no longer contains it, the removal is a change: score the direction
+   of the removed guidance (dropping a restrictive commitment is negative, dropping an
+   easing bias is positive), quote the removed passage from PREVIOUS and the policy
+   passage of CURRENT that now stands without it. Null if neither text contains
+   forward guidance you can quote, or if the CURRENT text looks incomplete (truncated,
+   unreadable, policy section missing), so that a missing passage cannot be told from
+   a removed one; the reason says which.
 5. dissent (0..3) with direction (-1 easier, 0 none/mixed, +1 tighter), CURRENT only.
-   0 unanimous or no information; 1 one dissent or minor disagreement reported;
-   2 several dissents or a divided committee described; 3 a split close to the majority.
+   0 a unanimous vote, or the absence of dissent, is explicitly documented in the
+   CURRENT text; 1 one dissent or minor disagreement reported; 2 several dissents or a
+   divided committee described; 3 a split close to the majority. Give the direction
+   whenever the value is not null (0 when the value is 0). Null if the CURRENT text
+   does not report the vote or the views of members.
 6. uncertainty (0..3), CURRENT only. 0 not emphasised; 1 mentioned; 2 a recurring theme
    that conditions the decision; 3 dominant, with explicit meeting-by-meeting language.
 

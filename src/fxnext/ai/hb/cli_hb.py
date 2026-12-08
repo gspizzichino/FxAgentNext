@@ -1,6 +1,6 @@
 """``fxnext hb ...``: H-B acceptance tests, and (only after activation) the collection.
 
-fxnext hb fixtures     --out data/ai                      # 6 synthetic fixtures
+fxnext hb fixtures     --out data/ai                      # 9 synthetic fixtures
 fxnext hb fetch-extra  --news <work copy> --year 2026     # earlier docs, copy only
 fxnext hb pairs        --news <archive>                   # the 12 pairs (no call)
 fxnext hb repeat       --news <archive> --out data/ai     # 12 pairs x 3 runs
@@ -22,7 +22,7 @@ from fxnext.ai.hb import EXPERIMENT_ID
 
 
 def add_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    p = sub.add_parser("hb", help="H-B (hb-cbcomm-001): central bank communication, AI")
+    p = sub.add_parser("hb", help=f"H-B ({EXPERIMENT_ID}): central bank communication, AI")
     hb = p.add_subparsers(dest="hb_cmd", required=True)
     for name in ("fixtures", "fetch-extra", "pairs", "repeat", "report", "activate", "run"):
         q = hb.add_parser(name)
@@ -47,34 +47,53 @@ def _judge() -> Any:
 
 
 def _runs(out: Path, purpose: str) -> list[dict[str, Any]]:
+    """Runs of this id with this prompt only: results of another id or of another
+    prompt never count for the acceptance test (001 never counts for 002)."""
+
     from fxnext.ai.hb.measure import folder
+    from fxnext.ai.hb.prompt import PROMPT_SHA
     from fxnext.ai.store import AiStore
 
-    return [r for r in AiStore(folder(out)).records() if r.get("purpose") == purpose]
+    return [
+        r
+        for r in AiStore(folder(out)).records()
+        if r.get("purpose") == purpose
+        and r.get("experiment") == EXPERIMENT_ID
+        and r.get("prompt_sha") == PROMPT_SHA
+    ]
 
 
 def report(out: Path) -> dict[str, Any]:
     """Acceptance summary from the archive (section 10, points 2, 3 and 5)."""
 
-    from fxnext.ai.hb.collaudo import FIXTURES, fixture_ok, repeatability
+    from fxnext.ai.hb.collaudo import FIXTURES, fixture_ok, quote_summary, repeatability
+    from fxnext.ai.hb.prompt import PROMPT_SHA
 
     fx_by_id = {f.fixture_id: f for f in FIXTURES}
-    fixtures = []
-    for r in _runs(out, "fixture"):
+    fixtures: list[dict[str, Any]] = []
+    fx_runs = _runs(out, "fixture")
+    for r in fx_runs:
         fx = fx_by_id.get(str(r.get("pair_id")))
-        comp = (r.get("components") or {}).get("forward_guidance_change", {})
+        comps = r.get("components") or {}
         fixtures.append(
             {
                 "fixture": r.get("pair_id"),
                 "status": r.get("status"),
-                "fg": comp.get("value"),
-                "fg_status": comp.get("status"),
-                "ok": bool(fx and r.get("status") == "ok" and fixture_ok(fx, comp)),
+                "checks": {
+                    name: {
+                        "expected": exp,
+                        "value": comps.get(name, {}).get("value"),
+                        "direction": comps.get(name, {}).get("direction"),
+                        "status": comps.get(name, {}).get("status"),
+                    }
+                    for name, exp in (fx.checks if fx else ())
+                },
+                "ok": bool(fx and r.get("status") == "ok" and fixture_ok(fx, comps)),
             }
         )
     reps = _runs(out, "repeat")
     values: dict[str, list[int | None]] = {}
-    quotes_checked = quotes_found = schema_ok = 0
+    schema_ok = 0
     comp_status: dict[str, int] = {}
     for r in reps:
         comp = (r.get("components") or {}).get("forward_guidance_change", {})
@@ -82,19 +101,36 @@ def report(out: Path) -> dict[str, Any]:
         values.setdefault(str(r.get("pair_id")), []).append(val)
         schema_ok += r.get("status") == "ok"
         for c in (r.get("components") or {}).values():
-            quotes_checked += int(c.get("quotes_checked") or 0)
-            quotes_found += int(c.get("quotes_found") or 0)
             comp_status[c.get("status", "?")] = comp_status.get(c.get("status", "?"), 0) + 1
-    all_runs = _runs(out, "fixture") + reps
+    rep = repeatability(values)
+    quotes = quote_summary(fx_runs + reps)
+    cost_fx = sum(float(r.get("cost_usd") or 0) for r in fx_runs)
+    cost_rep = sum(float(r.get("cost_usd") or 0) for r in reps)
+    ok_fx = sum(f["ok"] for f in fixtures)
+    criteria = {
+        "fixtures": ok_fx == len(FIXTURES) and len(fixtures) == len(FIXTURES),
+        "repeatability": bool(rep["passed"]),
+        "schema": bool(reps) and schema_ok == len(reps),
+        "quotes": bool(quotes["passed"]),
+        "cost_repeat_below_5": cost_rep < 5.0,
+    }
     return {
+        "experiment": EXPERIMENT_ID,
+        "prompt_sha": PROMPT_SHA,
         "fixtures": fixtures,
-        "fixtures_ok": sum(f["ok"] for f in fixtures),
-        "repeat": repeatability(values),
+        "fixtures_ok": f"{ok_fx}/{len(FIXTURES)}",
+        "repeat": rep,
         "repeat_runs": len(reps),
         "schema_valid": f"{schema_ok}/{len(reps)}",
-        "quotes": f"{quotes_found}/{quotes_checked}",
+        "quotes": quotes,
         "component_status": comp_status,
-        "cost_usd": round(sum(float(r.get("cost_usd") or 0) for r in all_runs), 4),
+        "cost_usd": {
+            "fixtures": round(cost_fx, 4),
+            "repeat": round(cost_rep, 4),
+            "total": round(cost_fx + cost_rep, 4),
+        },
+        "criteria": criteria,
+        "technical_test_passed": all(criteria.values()),
     }
 
 
@@ -123,7 +159,10 @@ def main(args: argparse.Namespace) -> int:
     if args.hb_cmd == "activate":
         path = folder(args.out) / "series.json"
         if path.exists():
-            print("hb-cbcomm-001 già attivato", file=sys.stderr)
+            print(f"{EXPERIMENT_ID} già attivato", file=sys.stderr)
+            return 1
+        if not report(args.out)["technical_test_passed"]:
+            print(f"{EXPERIMENT_ID}: collaudo tecnico non superato, niente avvio", file=sys.stderr)
             return 1
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
@@ -140,7 +179,11 @@ def main(args: argparse.Namespace) -> int:
             rec = measure(fixture_pair(fx), args.out, judge, _now, "fixture", args.cap_usd)
             print(
                 f"{fx.fixture_id}: {rec['status']} "
-                f"{(rec.get('components') or {}).get('forward_guidance_change', {})}"
+                + " ".join(
+                    f"{name}={(rec.get('components') or {}).get(name, {}).get('value')}"
+                    f"/{(rec.get('components') or {}).get(name, {}).get('status')}"
+                    for name, _ in fx.checks
+                )
             )
         return 0
     if args.hb_cmd == "repeat":

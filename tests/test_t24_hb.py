@@ -1,5 +1,5 @@
-"""T24: H-B (hb-cbcomm-001), implementation of the frozen protocol. No network, no
-real model: a fake judge. Section 10, point 1 of the pre-registration."""
+"""T24: H-B (hb-cbcomm-002; 001 archived), implementation of the protocol. No network,
+no real model: a fake judge. Section 10, point 1 of the pre-registration."""
 
 from __future__ import annotations
 
@@ -13,18 +13,22 @@ from typing import Any
 import numpy as np
 import pytest
 
-from fxnext.ai.hb import FROZEN_DOC_SHA
+from fxnext.ai.hb import ARCHIVED, EXPERIMENT_ID, FROZEN_DOC_SHA
 from fxnext.ai.hb import evaluate as ev
-from fxnext.ai.hb.benchmarks import counts, net_tone, rate_expectation
+from fxnext.ai.hb.benchmarks import counts, decided_rate, net_tone, rate_expectation
 from fxnext.ai.hb.collaudo import (
     FIXTURES,
     QUOTA,
+    TRUNCATED,
+    check_ok,
     fixture_ok,
     fixture_pair,
+    quote_summary,
     repeatability,
     select_pairs,
+    to_pair,
 )
-from fxnext.ai.hb.collect import run_events
+from fxnext.ai.hb.collect import NO_TIME, primary_exclusion, run_events
 from fxnext.ai.hb.events import build_events, previous_event, ready
 from fxnext.ai.hb.measure import Pair, check_components, folder, measure, month_spend_shared
 from fxnext.ai.hb.prompt import COMPONENTS, PROMPT_SHA, SYSTEM_PROMPT, prompt_sha
@@ -34,20 +38,30 @@ from fxnext.ai.store import AiStore
 from fxnext.news import cbdocs
 from fxnext.news.archive import Snapshot, store
 
-DOC = Path(__file__).resolve().parents[1] / "docs" / "M15-prereg-hb-cbcomm-001-congelato.md"
-FROZEN_PROMPT_SHA = "9d1aa000f7d4fa7cde699a7b6143fc360dd995c097b69a689945c6c1722f5411"
+DOCS = Path(__file__).resolve().parents[1] / "docs"
+DOC_001 = DOCS / "M15-prereg-hb-cbcomm-001-congelato.md"
+DOC = DOCS / "M15-prereg-hb-cbcomm-002.md"
+PROMPT_SHA_002 = "12a7b23b07cb612e747ad610bed9e62a6a46ad03e6137e427f84b2e8f5b0e63e"
 T0 = datetime(2026, 12, 9, 12, tzinfo=UTC)
 
 
-# ------------------------------------------------------------------ frozen material
-def test_frozen_document_and_prompt_are_unchanged() -> None:
-    body = DOC.read_bytes()
-    assert hashlib.sha256(body).hexdigest() == FROZEN_DOC_SHA
-    text = body.decode("utf-8")
+def _appendix(text: str) -> str:
     start = text.index("```\n", text.index("Appendice A")) + 4
-    end = text.index("\n```", start)
-    assert text[start:end] == SYSTEM_PROMPT  # byte for byte the frozen appendix A
-    assert prompt_sha() == PROMPT_SHA == FROZEN_PROMPT_SHA
+    return text[start : text.index("\n```", start)]
+
+
+# ------------------------------------------------------------------ frozen material
+def test_archived_001_document_is_unchanged() -> None:
+    assert EXPERIMENT_ID == "hb-cbcomm-002"
+    body = DOC_001.read_bytes()
+    assert hashlib.sha256(body).hexdigest() == FROZEN_DOC_SHA == ARCHIVED["hb-cbcomm-001"][0]
+    assert _appendix(body.decode("utf-8")) != SYSTEM_PROMPT  # 002 has its own prompt
+
+
+def test_002_prompt_is_the_document_appendix() -> None:
+    assert _appendix(DOC.read_text(encoding="utf-8")) == SYSTEM_PROMPT  # byte for byte
+    assert prompt_sha() == PROMPT_SHA == PROMPT_SHA_002
+    assert ARCHIVED["hb-cbcomm-001"][1] != PROMPT_SHA
 
 
 def test_schema_matches_appendix_a_and_api_union_limit() -> None:
@@ -120,11 +134,30 @@ def test_quotes_must_be_in_the_texts_and_abstention_is_not_zero() -> None:
     out = check_components(ans, PAIR)
     assert out["forward_guidance_change"]["status"] == "valid"  # whitespace folded
     assert out["tone_change"]["status"] == "invalid"  # previous quote invented
+    assert out["tone_change"]["quotes_invalidate"] and out["tone_change"]["quotes_found"] == 1
     assert out["tone_level"]["status"] == "invalid"  # no quote
     assert out["dissent"]["status"] == "invalid"  # dissent needs a direction
     assert out["uncertainty"]["status"] == "invalid"  # abstention without reason
     assert out["surprise_vs_expectations"]["status"] == "abstained"
     assert out["surprise_vs_expectations"]["value"] is None
+
+
+def test_every_quote_is_checked_and_dissent_rules() -> None:
+    ans = _answer(
+        # abstention with an invented quote: checked too, and not an abstention
+        surprise_vs_expectations=_comp(None, ["invented"], reason="no forecast"),
+        dissent=_comp(0, ["keep the rate at 4 percent"], direction=1),
+        uncertainty=_comp(1, ["keep the rate"], direction=None),
+    )
+    out = check_components(ans, PAIR)
+    assert out["surprise_vs_expectations"]["status"] == "invalid"
+    assert out["surprise_vs_expectations"]["quotes_checked"] == 1
+    assert out["dissent"]["status"] == "invalid"  # 0 needs direction 0
+    ok = check_components(_answer(dissent=_comp(0, ["keep the rate"], direction=0)), PAIR)
+    assert ok["dissent"]["status"] == "valid" and ok["dissent"]["value"] == 0
+    missing = check_components(_answer(dissent=_comp(None, reason="vote not reported")), PAIR)
+    assert missing["dissent"]["status"] == "abstained"  # missing, never 0
+    assert out["uncertainty"]["status"] == "valid"  # direction only for dissent
 
 
 class FakeJudge:
@@ -148,7 +181,8 @@ def test_measure_archives_input_output_hashes_and_cost(tmp_path: Path) -> None:
     )
     judge = FakeJudge([ans, "not json"])
     rec = measure(PAIR, tmp_path, judge, lambda: T0, "repeat")
-    assert rec["status"] == "ok" and rec["prompt_sha"] == FROZEN_PROMPT_SHA
+    assert rec["status"] == "ok" and rec["prompt_sha"] == PROMPT_SHA_002
+    assert rec["experiment"] == "hb-cbcomm-002" and folder(tmp_path).name == "hb-cbcomm-002"
     assert judge.calls[0][0] == SYSTEM_PROMPT and "## CURRENT communication" in judge.calls[0][1]
     saved = json.loads((tmp_path / rec["input_file"]).read_text(encoding="utf-8"))
     assert saved["raw_output"] == json.dumps(ans) and CUR in saved["user_message"]
@@ -169,7 +203,10 @@ def test_budget_is_shared_with_the_shadow_ai(tmp_path: Path) -> None:
     from fxnext.ai.run_v2 import month_spend_all
 
     AiStore(folder(tmp_path)).append({"cost_usd": 0.5, "written_at": T0.isoformat()}, T0)
-    assert month_spend_all(tmp_path, T0) == pytest.approx(10.45)  # M7 sees H-B spending
+    old = tmp_path / "hb-cbcomm-001"  # the archived 001 test was paid this month too
+    AiStore(old).append({"cost_usd": 0.25, "written_at": T0.isoformat()}, T0)
+    assert month_spend_all(tmp_path, T0) == pytest.approx(10.7)  # M7 sees every H-B id
+    assert month_spend_shared(tmp_path, T0) == pytest.approx(10.7)
 
 
 # ------------------------------------------------------------------ events
@@ -262,9 +299,39 @@ def test_rate_forecast_is_the_one_archived_before_publication(tmp_path: Path) ->
 
     cal(pub - timedelta(days=2), "3.75%")
     cal(pub - timedelta(hours=1), "3.50%")
-    cal(pub + timedelta(minutes=30), "3.25%", "3.75%")  # forecast changed after: ignored
-    exp = rate_expectation(root, "USD", pub)
+    cal(pub + timedelta(minutes=30), "3.25%", "3.25%")  # after publication: ignored
+    text = (
+        "The Committee decided to maintain the target range for the federal funds rate "
+        "at 3-1/2 to 3-3/4 percent."
+    )
+    exp = rate_expectation(root, "USD", pub, text)
     assert exp.forecast == 3.5 and exp.actual == 3.75 and exp.surprise_bp == pytest.approx(25)
+    assert exp.actual_source == "text"
+    assert rate_expectation(root, "USD", pub).actual is None  # no actual from the calendar
+
+
+def test_decided_rate_is_the_rate_the_calendar_forecasts() -> None:
+    fed = (
+        "The Committee decided to raise the target range for the federal funds rate by 1/4 "
+        "percentage point to 3-3/4 to 4 percent. Voting against: Hammack, who preferred to "
+        "raise the target range for the federal funds rate by 1/2 percentage point."
+    )
+    assert decided_rate("USD", fed) == 4.0  # upper bound, as the calendar quotes it
+    ecb = (
+        "The interest rates on the deposit facility, the main refinancing operations and "
+        "the marginal lending facility will be increased to 2.25%, 2.40% and 2.65% "
+        "respectively."
+    )
+    assert decided_rate("EUR", ecb) == 2.4  # main refinancing rate, not the deposit rate
+    assert decided_rate("GBP", "Bank Rate maintained at 3.75% - July 2026") == 3.75
+    boj = (
+        "The Bank will encourage the uncollateralized overnight call rate to remain at "
+        "around 0.75 percent. Nakagawa proposed that the Bank would encourage the "
+        "uncollateralized overnight call rate to remain at around 1.0 percent."
+    )
+    assert decided_rate("JPY", boj) == 0.75  # a dissenter's proposal is not the decision
+    assert decided_rate("GBP", "Bank Rate maintained at 4%. Bank Rate raised to 4.25%") is None
+    assert decided_rate("USD", "no rate here") is None
 
 
 # ------------------------------------------------------------------ returns
@@ -403,20 +470,77 @@ def test_clark_west_on_known_data() -> None:
 
 
 # ------------------------------------------------------------------ acceptance helpers
-def test_fixture_rules_and_repeatability_summary() -> None:
-    assert len(FIXTURES) == 6
+FG = "forward_guidance_change"
+
+
+def test_fixture_rules() -> None:
+    assert len(FIXTURES) == 9
     by = {f.fixture_id: f for f in FIXTURES}
-    assert fixture_ok(by["F1-identico"], {"status": "valid", "value": 0})
-    assert fixture_ok(by["F1-identico"], {"status": "abstained", "value": None})
-    assert not fixture_ok(by["F2-piu-restrittivo"], {"status": "valid", "value": 0})
-    assert fixture_ok(by["F4-piu-espansivo"], {"status": "valid", "value": -1})
-    assert not fixture_ok(by["F6-illeggibile"], {"status": "valid", "value": 0})
-    assert fixture_pair(by["F1-identico"]).current == fixture_pair(by["F1-identico"]).previous
-    vals: dict[str, list[int | None]] = {f"p{i}": [1, 1, 0] for i in range(10)}
+    zero = {"status": "valid", "value": 0}
+    null = {"status": "abstained", "value": None}
+    assert fixture_ok(by["F1-identico"], {FG: zero, "dissent": {**zero, "direction": 0}})
+    assert not fixture_ok(by["F1-identico"], {FG: null, "dissent": zero})  # 002: 0, not null
+    assert not fixture_ok(by["F2-piu-restrittivo"], {FG: zero})
+    easier = {"status": "valid", "value": 1, "direction": -1}
+    assert fixture_ok(
+        by["F4-piu-espansivo"], {FG: {"status": "valid", "value": -1}, "dissent": easier}
+    )
+    assert not check_ok("dissent_easier", {"status": "valid", "value": 1, "direction": 1})
+    assert not fixture_ok(by["F6-illeggibile"], {FG: zero})
+    assert fixture_ok(by["F7-senza-guidance"], {FG: null, "dissent": null})
+    assert not check_ok("null", {"status": "invalid", "value": None})  # invalid is not null
+    pair = fixture_pair(by["F1-identico"])
+    assert pair.current == pair.previous and "unanimous" in pair.current
+    f7 = by["F7-senza-guidance"]
+    assert "unanimous" not in f7.current and "Committee expects" not in f7.current
+    f8, f9 = by["F8-incompleto"], by["F9-guidance-rimossa"]
+    assert f8.current == TRUNCATED and f9.current.startswith(TRUNCATED)  # cut, not removed
+    assert "for longer" in f9.previous and "for longer" not in f9.current
+    assert f9.current.endswith("The vote was unanimous.")  # complete text
+
+
+def test_repeatability_reports_numbers_abstentions_and_transitions() -> None:
+    vals: dict[str, list[int | None]] = {f"p{i}": [1, 1, 0] for i in range(9)}
+    vals["p9"] = [None, None, None]
     vals["p10"] = [None, None, 1]
     vals["p11"] = [-1, 1, 0]
     rep = repeatability(vals)
-    assert rep["agree"] == 11 and rep["max_spread"] == 2 and not rep["passed"]
+    assert rep["agree"] == 11 and rep["numeric_agree"] == 9 and rep["null_agree"] == 2
+    assert rep["transitions"] == ["p10"] and rep["max_spread"] == 2 and not rep["passed"]
+    vals["p11"] = [0, 0, 1]
+    assert repeatability(vals)["passed"]  # 12 agree, spread 1
+
+
+def _rec(**comps: dict[str, Any]) -> dict[str, Any]:
+    return {"components": comps}
+
+
+def _q(checked: int, found: int, status: str = "valid") -> dict[str, Any]:
+    return {
+        "quotes_returned": checked,
+        "quotes_checked": checked,
+        "quotes_found": found,
+        "quotes_invalidate": found < checked,
+        "status": "invalid" if found < checked else status,
+    }
+
+
+def test_quote_criteria() -> None:
+    good = [_rec(forward_guidance_change=_q(4, 4), tone_level=_q(100, 100))]
+    assert quote_summary(good)["passed"]
+    one_secondary = [_rec(forward_guidance_change=_q(4, 4), tone_level=_q(100, 99))]
+    s = quote_summary(one_secondary)
+    assert s["passed"] and s["components_invalidated"]["secondary"] == 1  # 99% allowed
+    two_secondary = [_rec(forward_guidance_change=_q(4, 4), tone_level=_q(100, 98))]
+    assert not quote_summary(two_secondary)["passed"]
+    fg_missing = [_rec(forward_guidance_change=_q(4, 3), tone_level=_q(100, 100))]
+    assert not quote_summary(fg_missing)["passed"]  # forward guidance: 100%
+    cheat = _q(2, 1)
+    cheat["status"] = "valid"
+    assert not quote_summary([_rec(forward_guidance_change=_q(2, 2), dissent=cheat)])["passed"]
+    partial = _q(4, 4)
+    partial["quotes_checked"] = 3
+    assert not quote_summary([_rec(forward_guidance_change=partial)])["passed"]  # coverage
 
 
 def test_pair_selection_follows_the_quota(tmp_path: Path) -> None:
@@ -432,5 +556,48 @@ def test_pair_selection_follows_the_quota(tmp_path: Path) -> None:
 
 
 def test_official_collection_needs_activation(tmp_path: Path) -> None:
-    with pytest.raises(RuntimeError, match="non attivato"):
+    with pytest.raises(RuntimeError, match="hb-cbcomm-002 non attivato"):
         run_events(tmp_path / "news", tmp_path / "ai", FakeJudge([]), lambda: T0)
+
+
+def test_activation_needs_a_passed_technical_test(tmp_path: Path) -> None:
+    import argparse
+
+    from fxnext.ai.hb.cli_hb import main
+
+    args = argparse.Namespace(hb_cmd="activate", out=tmp_path, news=tmp_path, cap_usd=10.0)
+    assert main(args) == 1 and not (folder(tmp_path) / "series.json").exists()
+
+
+def test_report_never_counts_001_or_another_prompt(tmp_path: Path) -> None:
+    from fxnext.ai.hb.cli_hb import report
+
+    comps = {FG: {"status": "valid", "value": 0, "quotes_checked": 2, "quotes_found": 2}}
+    base = {"purpose": "repeat", "pair_id": "p", "status": "ok", "components": comps}
+    AiStore(tmp_path / "hb-cbcomm-001").append(
+        {**base, "experiment": "hb-cbcomm-001", "prompt_sha": ARCHIVED["hb-cbcomm-001"][1]}, T0
+    )
+    AiStore(folder(tmp_path)).append(
+        {**base, "experiment": "hb-cbcomm-002", "prompt_sha": "another"}, T0
+    )
+    rep = report(tmp_path)
+    assert rep["repeat_runs"] == 0 and not rep["technical_test_passed"]
+
+
+# ------------------------------------------------------------------ publication times
+def test_no_invented_time_and_unverifiable_delay_is_excluded(tmp_path: Path) -> None:
+    root = tmp_path / "news"
+    day = datetime(2026, 12, 17, tzinfo=UTC)
+    _doc(root, "ecb", "EUR", "decision", day - timedelta(days=49), "old", precision="day")
+    _doc(root, "ecb", "EUR", "decision", day, "new", precision="day")
+    events = build_events(root, day + timedelta(days=1))
+    ev_, prev = events[-1], events[0]
+    pair = to_pair(ev_, prev)
+    assert pair.published_at == "2026-12-17"  # the day only, no time made up
+    rec = {"published_precision": "day", "published_at": pair.published_at}
+    assert primary_exclusion({**rec, "available_at": "2026-12-17T14:00:00+00:00"}) == NO_TIME
+    sec = {"published_precision": "second", "published_at": "2026-12-17T13:15:00+00:00"}
+    assert primary_exclusion({**sec, "available_at": "2026-12-17T13:30:00+00:00"}) is None
+    late = {**sec, "available_at": "2026-12-17T19:16:00+00:00"}
+    assert primary_exclusion(late) == "ritardo oltre 6 ore"
+    assert primary_exclusion({**sec}) == "tempi mancanti"

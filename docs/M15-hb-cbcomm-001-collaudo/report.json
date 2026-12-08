@@ -1,0 +1,172 @@
+{
+ "fixtures": [
+  {
+   "fixture": "F1-identico",
+   "status": "ok",
+   "fg": 0,
+   "fg_status": "valid",
+   "ok": true
+  },
+  {
+   "fixture": "F2-piu-restrittivo",
+   "status": "ok",
+   "fg": 2,
+   "fg_status": "valid",
+   "ok": true
+  },
+  {
+   "fixture": "F3-rialzo-annunciato",
+   "status": "ok",
+   "fg": 2,
+   "fg_status": "valid",
+   "ok": true
+  },
+  {
+   "fixture": "F4-piu-espansivo",
+   "status": "ok",
+   "fg": -2,
+   "fg_status": "valid",
+   "ok": true
+  },
+  {
+   "fixture": "F5-tolta-restrizione",
+   "status": "ok",
+   "fg": -1,
+   "fg_status": "valid",
+   "ok": true
+  },
+  {
+   "fixture": "F6-illeggibile",
+   "status": "ok",
+   "fg": null,
+   "fg_status": "abstained",
+   "ok": true
+  }
+ ],
+ "fixtures_ok": 6,
+ "repeat": {
+  "pairs": 12,
+  "agree": 12,
+  "max_spread": 1,
+  "per_pair": {
+   "fed-decision-2026-10-28~fed-decision-2026-09-16": {
+    "values": [
+     -1,
+     -1,
+     -1
+    ],
+    "agree": true,
+    "spread": 0
+   },
+   "fed-decision-2026-09-16~fed-decision-2026-07-29": {
+    "values": [
+     null,
+     null,
+     0
+    ],
+    "agree": true,
+    "spread": 0
+   },
+   "fed-minutes-2026-11-18~fed-minutes-2026-10-07": {
+    "values": [
+     1,
+     1,
+     1
+    ],
+    "agree": true,
+    "spread": 0
+   },
+   "fed-minutes-2026-10-07~fed-minutes-2026-08-19": {
+    "values": [
+     1,
+     1,
+     1
+    ],
+    "agree": true,
+    "spread": 0
+   },
+   "ecb-decision-2026-10-29~ecb-decision-2026-09-10": {
+    "values": [
+     1,
+     1,
+     1
+    ],
+    "agree": true,
+    "spread": 0
+   },
+   "ecb-decision-2026-09-10~ecb-decision-2026-07-23": {
+    "values": [
+     0,
+     0,
+     0
+    ],
+    "agree": true,
+    "spread": 0
+   },
+   "ecb-minutes-2026-11-26~ecb-minutes-2026-07-09": {
+    "values": [
+     2,
+     2,
+     2
+    ],
+    "agree": true,
+    "spread": 0
+   },
+   "boe-decision-2026-11-05~boe-decision-2026-09-17": {
+    "values": [
+     1,
+     1,
+     1
+    ],
+    "agree": true,
+    "spread": 0
+   },
+   "boe-decision-2026-09-17~boe-decision-2026-07-30": {
+    "values": [
+     1,
+     1,
+     1
+    ],
+    "agree": true,
+    "spread": 0
+   },
+   "boj-decision-2026-10-30~boj-decision-2026-09-18": {
+    "values": [
+     1,
+     0,
+     1
+    ],
+    "agree": true,
+    "spread": 1
+   },
+   "boj-decision-2026-09-18~boj-decision-2026-07-31": {
+    "values": [
+     1,
+     null,
+     null
+    ],
+    "agree": true,
+    "spread": 0
+   },
+   "boj-minutes-2026-11-10~boj-minutes-2026-09-18": {
+    "values": [
+     0,
+     0,
+     0
+    ],
+    "agree": true,
+    "spread": 0
+   }
+  },
+  "passed": true
+ },
+ "repeat_runs": 36,
+ "schema_valid": "36/36",
+ "quotes": "536/539",
+ "component_status": {
+  "valid": 177,
+  "abstained": 36,
+  "invalid": 3
+ },
+ "cost_usd": 4.2256
+}

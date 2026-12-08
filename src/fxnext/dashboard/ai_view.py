@@ -71,7 +71,8 @@ def ai_context(root: Path, now: datetime | None = None) -> dict[str, Any]:
     v2 = root / V2_FOLDER
     active = (v2 / "series.json").is_file()
     runs = _runs(v2) if active else _runs(root)
-    other = (_runs(root) if active else []) + _runs(root / "hb-cbcomm-001")
+    hb = sorted(p for p in root.glob("hb-cbcomm-*") if p.is_dir()) if root.is_dir() else []
+    other = (_runs(root) if active else []) + [r for p in hb for r in _runs(p)]
     latest: dict[str, dict[str, Any]] = {}
     for r in runs:
         if r.get("status") != "ok":

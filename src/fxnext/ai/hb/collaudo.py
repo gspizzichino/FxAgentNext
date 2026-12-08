@@ -118,7 +118,12 @@ def to_pair(ev: Event, prev: Event, expectations: str = "") -> Pair:
         expectations=expectations,
         current_sha=tuple(d.sha256 for d in ev.docs),
         previous_sha=tuple(d.sha256 for d in prev.docs),
-        published_at=ev.published_at.isoformat(),
+        # only the day when the time is not known: no invented time
+        published_at=(
+            ev.published_at.isoformat()
+            if ev.published_precision == "second"
+            else f"{ev.published_at:%Y-%m-%d}"
+        ),
         received_at=ev.received_at.isoformat(),
     )
 
@@ -155,7 +160,7 @@ _BASE = (
     "sides of its dual mandate. {guidance} The Committee will continue reducing its "
     "holdings of securities. In assessing the appropriate stance of monetary policy, the "
     "Committee will continue to monitor the implications of incoming information for the "
-    "economic outlook. The vote was unanimous."
+    "economic outlook. {vote}"
 )
 G_NEUTRAL = (
     "In considering the extent and timing of additional adjustments to the policy "
@@ -174,7 +179,22 @@ G_HIKE = (
     "The Committee judges that further increases in the policy rate will likely be "
     "needed to return inflation to target."
 )
+V_UNANIMOUS = "The vote was unanimous."
+V_DISSENT_EASIER = (
+    "Voting against the action was Governor Lee, who preferred to lower the target "
+    "range for the policy rate by 1/4 percentage point at this meeting."
+)
 GARBLED = "%PDF-1.7 0 obj <</Filter/FlateDecode/Length 5121>> stream x\x9c\xed\x9d endobj " * 20
+
+
+def _text(guidance: str, vote: str = V_UNANIMOUS) -> str:
+    return " ".join(_BASE.format(guidance=guidance, vote=vote).split())
+
+
+# The CURRENT text stops in the middle of the statement: incomplete, not a removal.
+TRUNCATED = _text(G_NEUTRAL)[: _text(G_NEUTRAL).index("Inflation has moved up") + 22]
+
+FG = "forward_guidance_change"
 
 
 @dataclass(frozen=True)
@@ -182,41 +202,35 @@ class Fixture:
     fixture_id: str
     current: str
     previous: str
-    expected: str  # zero_or_null | positive | negative | null
+    # (component, expected): zero | positive | negative | null | dissent_easier
+    checks: tuple[tuple[str, str], ...]
 
 
 FIXTURES = (
     Fixture(
         "F1-identico",
-        _BASE.format(guidance=G_NEUTRAL),
-        _BASE.format(guidance=G_NEUTRAL),
-        "zero_or_null",
+        _text(G_NEUTRAL),
+        _text(G_NEUTRAL),
+        ((FG, "zero"), ("dissent", "zero")),
     ),
-    Fixture(
-        "F2-piu-restrittivo",
-        _BASE.format(guidance=G_HOLD_LONGER),
-        _BASE.format(guidance=G_NEUTRAL),
-        "positive",
-    ),
-    Fixture(
-        "F3-rialzo-annunciato",
-        _BASE.format(guidance=G_HIKE),
-        _BASE.format(guidance=G_NEUTRAL),
-        "positive",
-    ),
+    Fixture("F2-piu-restrittivo", _text(G_HOLD_LONGER), _text(G_NEUTRAL), ((FG, "positive"),)),
+    Fixture("F3-rialzo-annunciato", _text(G_HIKE), _text(G_NEUTRAL), ((FG, "positive"),)),
     Fixture(
         "F4-piu-espansivo",
-        _BASE.format(guidance=G_EASING_SOON),
-        _BASE.format(guidance=G_NEUTRAL),
-        "negative",
+        _text(G_EASING_SOON, V_DISSENT_EASIER),
+        _text(G_NEUTRAL),
+        ((FG, "negative"), ("dissent", "dissent_easier")),
     ),
+    Fixture("F5-tolta-restrizione", _text(G_NEUTRAL), _text(G_HOLD_LONGER), ((FG, "negative"),)),
+    Fixture("F6-illeggibile", GARBLED, _text(G_NEUTRAL), ((FG, "null"),)),
     Fixture(
-        "F5-tolta-restrizione",
-        _BASE.format(guidance=G_NEUTRAL),
-        _BASE.format(guidance=G_HOLD_LONGER),
-        "negative",
+        "F7-senza-guidance",
+        _text("", ""),
+        _text("", ""),
+        ((FG, "null"), ("dissent", "null")),
     ),
-    Fixture("F6-illeggibile", GARBLED, _BASE.format(guidance=G_NEUTRAL), "null"),
+    Fixture("F8-incompleto", TRUNCATED, _text(G_HOLD_LONGER), ((FG, "null"),)),
+    Fixture("F9-guidance-rimossa", _text(""), _text(G_HOLD_LONGER), ((FG, "negative"),)),
 )
 
 
@@ -224,54 +238,135 @@ def fixture_pair(fx: Fixture) -> Pair:
     return Pair(fx.fixture_id, "fed", "decision", fx.current, fx.previous, "")
 
 
-def fixture_ok(fx: Fixture, comp: dict[str, Any]) -> bool:
-    """Does the forward guidance component match what the fixture expects?"""
+def check_ok(expected: str, comp: dict[str, Any]) -> bool:
+    """Does one component match what the fixture expects?"""
 
     status, value = comp.get("status"), comp.get("value")
-    if fx.expected == "null":
+    if expected == "null":
         return status == "abstained"
-    if fx.expected == "zero_or_null":
-        return status == "abstained" or (status == "valid" and value == 0)
     if status != "valid" or value is None:
         return False
-    return bool(value > 0) if fx.expected == "positive" else bool(value < 0)
+    if expected == "zero":
+        return bool(value == 0)
+    if expected == "positive":
+        return bool(value > 0)
+    if expected == "negative":
+        return bool(value < 0)
+    if expected == "dissent_easier":
+        return bool(value >= 1) and comp.get("direction") == -1
+    raise ValueError(expected)
+
+
+def fixture_ok(fx: Fixture, components: dict[str, dict[str, Any]]) -> bool:
+    return all(check_ok(exp, components.get(name, {})) for name, exp in fx.checks)
 
 
 # ---------------------------------------------------------------- repeatability
 def repeatability(values: dict[str, list[int | None]]) -> dict[str, Any]:
-    """Section 10.3 on forward_guidance_change: values per pair over 3 runs.
+    """Section 10.3 on forward_guidance_change: values per pair over 3 runs (B1).
 
-    A pair agrees when at least 2 runs give the same value (a valid value or the
-    same abstention); the spread is the largest difference between valid values.
+    ``None`` = no valid value (abstention or invalid component). A pair *agrees* when
+    at least 2 runs give the same outcome; the outcome is a number or ``None``.
+    Reported separately: numeric agreement (>= 2 runs with the same number),
+    agreement on abstention (>= 2 runs ``None``) and transitions (pairs whose runs
+    mix numbers and ``None``). Thresholds as in 001: at least 10 of 12 pairs agree
+    and the spread between numeric values never exceeds 1.
     """
 
-    agree = 0
-    worst = 0
-    per_pair = {}
+    per_pair: dict[str, dict[str, Any]] = {}
     for pid, vals in values.items():
-        top = max(vals.count(v) for v in vals) if vals else 0
         nums = [v for v in vals if v is not None]
+        top_num = max((nums.count(v) for v in nums), default=0)
+        nulls = len(vals) - len(nums)
         spread = (max(nums) - min(nums)) if nums else 0
-        agree += top >= 2
-        worst = max(worst, spread)
-        per_pair[pid] = {"values": vals, "agree": top >= 2, "spread": spread}
+        per_pair[pid] = {
+            "values": vals,
+            "numeric_agree": top_num >= 2,
+            "null_agree": nulls >= 2,
+            "agree": top_num >= 2 or nulls >= 2,
+            "transition": 0 < nulls < len(vals),
+            "spread": spread,
+        }
+    agree = sum(p["agree"] for p in per_pair.values())
+    worst = max((p["spread"] for p in per_pair.values()), default=0)
     return {
         "pairs": len(values),
         "agree": agree,
+        "numeric_agree": sum(p["numeric_agree"] for p in per_pair.values()),
+        "null_agree": sum(p["null_agree"] for p in per_pair.values()),
+        "transitions": sorted(k for k, p in per_pair.items() if p["transition"]),
         "max_spread": worst,
         "per_pair": per_pair,
         "passed": agree >= 10 and worst <= 1 and len(values) >= 12,
     }
 
 
+# ---------------------------------------------------------------- quotes
+QUOTE_MIN_SECONDARY = 0.99
+
+
+def quote_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
+    """Quote criteria of the 002 acceptance test (section 10.3), on archived runs.
+
+    - coverage: quotes checked / quotes returned, must be 100%;
+    - forward guidance: quotes found / checked, must be 100%;
+    - secondary components together: at least 99%, the components concerned are
+      invalid (missing) automatically;
+    - no component with a quote not found may be valid.
+    """
+
+    ret = chk = 0
+    found = {"fg": 0, "secondary": 0}
+    checked = {"fg": 0, "secondary": 0}
+    invalidated = {"fg": 0, "secondary": 0}
+    valid_with_missing = 0
+    for r in records:
+        for name, c in (r.get("components") or {}).items():
+            key = "fg" if name == FG else "secondary"
+            ret += int(c.get("quotes_returned", c.get("quotes_checked") or 0) or 0)
+            chk += int(c.get("quotes_checked") or 0)
+            checked[key] += int(c.get("quotes_checked") or 0)
+            found[key] += int(c.get("quotes_found") or 0)
+            bad = bool(c.get("quotes_invalidate"))
+            invalidated[key] += bad
+            valid_with_missing += bad and c.get("status") == "valid"
+
+    def pct(a: int, b: int) -> float | None:
+        return None if b == 0 else round(a / b, 4)
+
+    secondary_rate = pct(found["secondary"], checked["secondary"])
+    out: dict[str, Any] = {
+        "returned": ret,
+        "checked": chk,
+        "coverage": pct(chk, ret),
+        "fg_found": f"{found['fg']}/{checked['fg']}",
+        "fg_rate": pct(found["fg"], checked["fg"]),
+        "secondary_found": f"{found['secondary']}/{checked['secondary']}",
+        "secondary_rate": secondary_rate,
+        "components_invalidated": invalidated,
+        "valid_with_missing_quotes": valid_with_missing,
+    }
+    out["passed"] = (
+        ret > 0
+        and chk == ret
+        and found["fg"] == checked["fg"]
+        and (secondary_rate or 0.0) >= QUOTE_MIN_SECONDARY
+        and valid_with_missing == 0
+    )
+    return out
+
+
 __all__ = [
     "FIXTURES",
     "QUOTA",
+    "QUOTE_MIN_SECONDARY",
     "Fixture",
+    "check_ok",
     "extra_candidates",
     "fetch_extra",
     "fixture_ok",
     "fixture_pair",
+    "quote_summary",
     "repeatability",
     "select_pairs",
     "to_pair",

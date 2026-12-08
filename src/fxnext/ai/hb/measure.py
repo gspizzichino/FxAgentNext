@@ -1,6 +1,6 @@
 """One H-B measurement: build the message, call the model, check, archive.
 
-Archive ``<out>/hb-cbcomm-001/``:
+Archive ``<out>/<EXPERIMENT_ID>/`` (``hb-cbcomm-002``):
 - ``runs/<YYYY>/<YYYY-MM-DD>.jsonl``: one line per call (purpose ``event``, ``fixture``
   or ``repeat``), never rewritten: components with their status, document hashes,
   model, prompt and schema hashes, the five times, tokens and cost;
@@ -9,6 +9,9 @@ Archive ``<out>/hb-cbcomm-001/``:
 Component status: ``valid``, ``abstained`` (null with a reason), ``invalid`` (quotes
 not found in the texts, or rules broken). Only ``valid`` values are measurements;
 ``abstained`` and ``invalid`` are *missing* for the analysis, never zero.
+
+Quotes (002): every quote returned is checked, in every component, abstentions
+included (check coverage 100%). A component with a quote not found is never valid.
 """
 
 from __future__ import annotations
@@ -42,12 +45,17 @@ def folder(out: Path) -> Path:
     return out / EXPERIMENT_ID
 
 
-def month_spend_shared(out: Path, now: datetime) -> float:
-    """This month's spending of the shadow AI (v1, v2) and of H-B together."""
+def hb_roots(out: Path) -> list[Path]:
+    """Archives of every H-B id (001 tested, 002, ...): all count for the cap."""
 
-    return sum(
-        AiStore(root).month_spend_usd(now) for root in (out, out / "ai-ombra-v2", folder(out))
-    )
+    return sorted(p for p in out.glob("hb-cbcomm-*") if p.is_dir()) if out.is_dir() else []
+
+
+def month_spend_shared(out: Path, now: datetime) -> float:
+    """This month's spending of the shadow AI (v1, v2) and of every H-B id together."""
+
+    roots = [out, out / "ai-ombra-v2", *hb_roots(out)]
+    return sum(AiStore(root).month_spend_usd(now) for root in roots)
 
 
 @dataclass(frozen=True)
@@ -98,6 +106,18 @@ def check_components(answer: dict[str, Any], pair: Pair) -> dict[str, dict[str, 
             "problems": [],
         }
         probs: list[str] = row["problems"]
+        qc, qp = row["quotes_current"], row["quotes_previous"]
+        # every quote is checked, abstentions included: coverage 100%
+        missing_c = [q for q in qc if not _norm(str(q)) or _norm(str(q)) not in cur]
+        missing_p = [q for q in qp if not _norm(str(q)) or _norm(str(q)) not in prev]
+        row["quotes_returned"] = len(qc) + len(qp)
+        row["quotes_checked"] = len(qc) + len(qp)
+        row["quotes_found"] = len(qc) + len(qp) - len(missing_c) - len(missing_p)
+        row["quotes_invalidate"] = bool(missing_c or missing_p)
+        if missing_c:
+            probs.append(f"citazioni non trovate nel testo corrente: {len(missing_c)}")
+        if missing_p:
+            probs.append(f"citazioni non trovate nel testo precedente: {len(missing_p)}")
         if value is None:
             if not (c.get("reason_if_null") or "").strip():
                 probs.append("astensione senza motivo")
@@ -105,23 +125,18 @@ def check_components(answer: dict[str, Any], pair: Pair) -> dict[str, dict[str, 
             out[name] = row
             continue
         lo, hi = RANGES[name]
-        if not isinstance(value, int) or not lo <= value <= hi:
+        if not isinstance(value, int) or isinstance(value, bool) or not lo <= value <= hi:
             probs.append("valore fuori scala")
-        qc, qp = row["quotes_current"], row["quotes_previous"]
         if not 1 <= len(qc) <= 3:
             probs.append("servono da 1 a 3 citazioni del testo corrente")
         if name in CHANGE_COMPONENTS and not 1 <= len(qp) <= 3:
             probs.append("servono da 1 a 3 citazioni del testo precedente")
-        missing_c = [q for q in qc if not _norm(q) or _norm(q) not in cur]
-        missing_p = [q for q in qp if not _norm(q) or _norm(q) not in prev]
-        if missing_c:
-            probs.append(f"citazioni non trovate nel testo corrente: {len(missing_c)}")
-        if missing_p:
-            probs.append(f"citazioni non trovate nel testo precedente: {len(missing_p)}")
-        if name == "dissent" and c.get("direction") is None:
-            probs.append("dissenso senza direzione")
-        row["quotes_checked"] = len(qc) + len(qp)
-        row["quotes_found"] = len(qc) + len(qp) - len(missing_c) - len(missing_p)
+        if name == "dissent":
+            direction = c.get("direction")
+            if direction is None:
+                probs.append("dissenso senza direzione")
+            elif value == 0 and direction != 0:
+                probs.append("dissenso 0 con direzione diversa da 0")
         row["status"] = "invalid" if probs else "valid"
         out[name] = row
     return out
@@ -224,6 +239,7 @@ __all__ = [
     "Pair",
     "check_components",
     "folder",
+    "hb_roots",
     "measure",
     "month_spend_shared",
     "user_message",

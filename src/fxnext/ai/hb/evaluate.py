@@ -1,4 +1,4 @@
-"""Primary endpoint of hb-cbcomm-001 (pre-registration, sections 5-7).
+"""Primary endpoint of hb-cbcomm-002 (pre-registration, sections 5-7).
 
 Model A: r = a + b·Z. Model B: r = a + b·Z + g·FG. OLS on an expanding window: the
 forecast of event i uses only events whose return window closed before event i's

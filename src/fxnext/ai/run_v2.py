@@ -84,9 +84,10 @@ def activate(out: Path, model: str, now: datetime) -> dict[str, Any]:
 
 
 def month_spend_all(out: Path, now: datetime) -> float:
-    """Spending of v1, v2 and H-B (hb-cbcomm-001) together: the monthly cap is one."""
+    """Spending of v1, v2 and every H-B id (hb-cbcomm-*) together: the monthly cap is one."""
 
-    roots = (out, series_root(out), out / "hb-cbcomm-001")  # H-B files, not its code
+    hb = sorted(p for p in out.glob("hb-cbcomm-*") if p.is_dir()) if out.is_dir() else []
+    roots = (out, series_root(out), *hb)  # H-B files, not its code
     return sum(AiStore(root).month_spend_usd(now) for root in roots)
 
 
