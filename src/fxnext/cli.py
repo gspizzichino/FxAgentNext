@@ -215,6 +215,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--source", action="append", choices=["calendar", "cot", "sentiment", "centralbanks"]
     )
+    p.add_argument(
+        "--cb-refetch-known",
+        action="store_true",
+        help="read again with the v2 extractor every central bank text the v1 archive knows",
+    )
 
     p = sub.add_parser("notify-test", help="send a Telegram test message")
     p.add_argument("--text", default="FxAgent Next: messaggio di prova. Gli avvisi arrivano qui.")
@@ -516,7 +521,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "news-archive":
         from fxnext.news.archive import SOURCES, archive_once
 
-        outcomes = archive_once(args.out, tuple(args.source or SOURCES))
+        outcomes = archive_once(
+            args.out, tuple(args.source or SOURCES), cb_refetch_known=args.cb_refetch_known
+        )
         for name, outcome in outcomes.items():
             print(f"{name}: {outcome}")
         return 1 if any(v.startswith("error") for v in outcomes.values()) else 0

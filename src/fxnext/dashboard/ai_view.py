@@ -61,9 +61,17 @@ def _local(iso: Any) -> str:
         return "–"
 
 
+V2_FOLDER = "ai-ombra-v2"  # see fxnext.ai.run_v2 (not imported: the web app reads files)
+
+
 def ai_context(root: Path, now: datetime | None = None) -> dict[str, Any]:
+    """Latest views of the active series: ai-ombra-v2 once activated, else v1."""
+
     now = now or datetime.now(tz=UTC)
-    runs = _runs(root)
+    v2 = root / V2_FOLDER
+    active = (v2 / "series.json").is_file()
+    runs = _runs(v2) if active else _runs(root)
+    other = _runs(root) if active else []
     latest: dict[str, dict[str, Any]] = {}
     for r in runs:
         if r.get("status") != "ok":
@@ -94,7 +102,7 @@ def ai_context(root: Path, now: datetime | None = None) -> dict[str, Any]:
     month = now.astimezone(UTC).strftime("%Y-%m")
     spent = sum(
         float(r.get("cost_usd") or 0.0)
-        for r in runs
+        for r in runs + other
         if str(r.get("written_at", "")).startswith(month)
     )
     recent = [
@@ -104,6 +112,7 @@ def ai_context(root: Path, now: datetime | None = None) -> dict[str, Any]:
             "status": r.get("status"),
             "error": r.get("error", ""),
             "cost": float(r.get("cost_usd") or 0.0),
+            "asked": ", ".join(r.get("currencies_asked") or []),
         }
         for r in reversed(runs[-8:])
     ]
@@ -112,6 +121,7 @@ def ai_context(root: Path, now: datetime | None = None) -> dict[str, Any]:
         "recent": recent,
         "spent": spent,
         "any": bool(runs),
+        "series": "ai-ombra-v2" if active else "ai-ombra-v1",
     }
 
 
