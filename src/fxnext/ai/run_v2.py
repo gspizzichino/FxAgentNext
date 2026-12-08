@@ -200,7 +200,7 @@ def run_once_v2(
     if spent + worst > cap_usd:
         return finish(
             "skipped",
-            f"tetto di spesa: spesi {spent:.2f} $ questo mese (v1+v2), la chiamata può costare "
+            f"tetto di spesa: spesi {spent:.2f} $ questo mese (v1+v2+H-B), la chiamata può costare "
             f"fino a {worst:.2f} $ (tetto {cap_usd:.2f} $)",
         )
     rec["request_sent_at"] = now().astimezone(UTC).isoformat()
