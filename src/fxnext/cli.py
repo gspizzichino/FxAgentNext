@@ -230,6 +230,9 @@ def main(argv: list[str] | None = None) -> int:
     from fxnext.ai import cli_ai
 
     cli_ai.add_parser(sub)
+    from fxnext.ai.hb import cli_hb
+
+    cli_hb.add_parser(sub)
     p = sub.choices["dashboard"]
     p.add_argument(
         "--ops", type=Path, default=Path("data/ops/demo.sqlite"), help="demo engine database"
@@ -241,6 +244,8 @@ def main(argv: list[str] | None = None) -> int:
         return cli_demo.main(args)
     if args.cmd == "ai":
         return cli_ai.main(args)
+    if args.cmd == "hb":
+        return cli_hb.main(args)
     if args.cmd == "download":
         bases = [PriceBasis(b) for b in (args.basis or ["BID", "ASK"])]
         summary = download_range(

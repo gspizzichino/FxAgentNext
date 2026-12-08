@@ -157,6 +157,18 @@ source_modules = ["fxnext.ai"]
 forbidden_modules = ["fxnext.execution", "fxnext.strategy", "fxnext.research", "fxnext.replay", "fxnext.ops.store", "fxnext.ops.models", "fxnext.dashboard"]
 
 [[tool.importlinter.contracts]]
+name = "H-B non usa le serie M7 (run, prompt, CLI)"
+type = "forbidden"
+source_modules = ["fxnext.ai.hb"]
+forbidden_modules = ["fxnext.ai.run", "fxnext.ai.run_v2", "fxnext.ai.prompt", "fxnext.ai.cli_ai"]
+
+[[tool.importlinter.contracts]]
+name = "M7 (AI in ombra) non usa H-B"
+type = "forbidden"
+source_modules = ["fxnext.ai.run", "fxnext.ai.run_v2", "fxnext.ai.prompt", "fxnext.ai.cli_ai", "fxnext.ai.context", "fxnext.ai.context_v2", "fxnext.ai.schema", "fxnext.ai.store", "fxnext.ai.judge"]
+forbidden_modules = ["fxnext.ai.hb"]
+
+[[tool.importlinter.contracts]]
 name = "La app web legge l'archivio AI dai file, senza importare fxnext.ai"
 type = "forbidden"
 source_modules = ["fxnext.dashboard"]

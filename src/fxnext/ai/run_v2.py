@@ -84,9 +84,10 @@ def activate(out: Path, model: str, now: datetime) -> dict[str, Any]:
 
 
 def month_spend_all(out: Path, now: datetime) -> float:
-    """Spending of v1 and v2 together: the monthly cap is one."""
+    """Spending of v1, v2 and H-B (hb-cbcomm-001) together: the monthly cap is one."""
 
-    return AiStore(out).month_spend_usd(now) + AiStore(series_root(out)).month_spend_usd(now)
+    roots = (out, series_root(out), out / "hb-cbcomm-001")  # H-B files, not its code
+    return sum(AiStore(root).month_spend_usd(now) for root in roots)
 
 
 def _save_snapshot(out: Path, rec: dict[str, Any], ctx: Context, user: str) -> Path:
