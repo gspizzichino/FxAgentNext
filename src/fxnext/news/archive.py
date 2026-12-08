@@ -170,7 +170,7 @@ def store(root: Path, snap: Snapshot, received_at: datetime) -> bool:
 
 SOURCES = ("calendar", "cot", "sentiment", "centralbanks")
 # folders shown on the data page (central banks: one feed per bank plus the texts)
-STATUS_FOLDERS = ("calendar", "cot", "sentiment", "cb-text")
+STATUS_FOLDERS = ("calendar", "cot", "sentiment", "cb-text", "cb-text-v2")
 
 
 def archive_once(
@@ -180,8 +180,13 @@ def archive_once(
     get: Fetcher = http_get,
     env: Mapping[str, str] | None = None,
     now: Callable[[], datetime] = lambda: datetime.now(tz=UTC),
+    cb_refetch_known: bool = False,
 ) -> dict[str, str]:
-    """Fetch every source once. Returns {source: "saved" | "unchanged" | "error: ..."}."""
+    """Fetch every source once. Returns {source: "saved" | "unchanged" | "error: ..."}.
+
+    Central banks are archived twice: ``cb-text`` (v1, unchanged, the context of
+    ai-ombra-v1) and ``cb-text-v2`` (typed, dated, readable documents for ai-ombra-v2).
+    """
 
     env = dict(os.environ) if env is None else env
     result: dict[str, str] = {}
@@ -194,10 +199,14 @@ def archive_once(
             elif name == "sentiment":
                 snap = fetch_sentiment(get, env)
             elif name == "centralbanks":
+                from fxnext.news.cbarchive2 import archive_banks_v2
                 from fxnext.news.centralbanks import archive_banks
 
                 for code, outcome in archive_banks(root, get, now).items():
                     result[f"centralbanks/{code}"] = outcome
+                v2 = archive_banks_v2(root, get, now, refetch_known=cb_refetch_known)
+                for code, outcome in v2.items():
+                    result[f"centralbanks-v2/{code}"] = outcome
                 continue
             else:
                 raise SourceError("fonte sconosciuta")

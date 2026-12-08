@@ -14,6 +14,8 @@ dependencies = [
     "uvicorn>=0.32",
     "jpholiday==1.0.3",
     "truststore>=0.10",
+    # BoJ texts are PDFs: the news archive extracts them (cb-text-v2, M14)
+    "pypdf>=5.1",
 ]
 
 [project.optional-dependencies]

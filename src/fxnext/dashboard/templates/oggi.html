@@ -41,7 +41,7 @@
 <div class="panel"><h2>Avvisi</h2><ul>{% for a in demo.alerts[:12] %}<li>{{ a.at }} <b>{{ a.level }}</b> {{ a.text }}</li>{% else %}<li class="muted">Nessun avviso.</li>{% endfor %}</ul></div>
 {% endif %}
 {% if ai %}
-<div class="panel"><div class="ph"><h2>Contesto AI</h2><span class="pill">Solo osservazione</span></div>
+<div class="panel"><div class="ph"><h2>Contesto AI</h2><span class="pill">Solo osservazione</span> <span class="muted">serie {{ ai.series }}</span></div>
 <p class="note">Giudizi dell'AI in ombra: il motore non li legge e non decide nulla con questi. Si verificano tra 6 e 12 mesi con criteri congelati.</p>
 {% if ai.views %}<div class="aicards">
 {% for v in ai.views %}<div class="aicard">
@@ -58,7 +58,7 @@
 </div>
 {% elif ai.any %}<p class="muted">Nessun giudizio riuscito finora: vedi le ultime esecuzioni.</p>
 {% else %}<p class="muted">L'AI in ombra non ha ancora scritto nulla. Si avvia sul PC con <code>fxnext ai daily</code>.</p>{% endif %}
-{% if ai.recent %}<h3>Ultime esecuzioni</h3><ul>{% for r in ai.recent %}<li>{{ r.at }} {{ r.kind }}: {{ r.status }}{% if r.error %} ({{ r.error }}){% endif %}, {{ "%.3f"|format(r.cost) }} $</li>{% endfor %}</ul>{% endif %}
-<p class="note">Spesa API di questo mese: {{ "%.2f"|format(ai.spent) }} $ (tetto 10 $).</p></div>
+{% if ai.recent %}<h3>Ultime esecuzioni</h3><ul>{% for r in ai.recent %}<li>{{ r.at }} {{ r.kind }}{% if r.asked %} ({{ r.asked }}){% endif %}: {{ r.status }}{% if r.error %} ({{ r.error }}){% endif %}, {{ "%.3f"|format(r.cost) }} $</li>{% endfor %}</ul>{% endif %}
+<p class="note">Spesa API di questo mese: {{ "%.2f"|format(ai.spent) }} $ (tetto 10 $, tutte le serie).</p></div>
 {% endif %}
 {% endblock %}
