@@ -58,6 +58,21 @@ def test_archived_001_document_is_unchanged() -> None:
     assert _appendix(body.decode("utf-8")) != SYSTEM_PROMPT  # 002 has its own prompt
 
 
+FROZEN_DOC_SHA_002 = "8de8d83951b06a7cf8c6832f5c67c50e06dde5f37edc70d23179a977ab872c73"
+
+
+def test_002_document_is_frozen() -> None:
+    body = DOC.read_bytes()
+    assert b"\r\n" not in body  # hashed with LF on every platform (.gitattributes)
+    assert hashlib.sha256(body).hexdigest() == FROZEN_DOC_SHA_002
+    deposited = (DOCS / "M15-prereg-hb-cbcomm-002.md.sha256").read_text(encoding="utf-8")
+    assert deposited.split()[0] == FROZEN_DOC_SHA_002
+    assert body.decode("utf-8").startswith(
+        "# hb-cbcomm-002 — Specifica e pre-registrazione CONGELATA"
+    )
+    assert PROMPT_SHA == PROMPT_SHA_002  # prompt unchanged by the freeze
+
+
 def test_002_prompt_is_the_document_appendix() -> None:
     assert _appendix(DOC.read_text(encoding="utf-8")) == SYSTEM_PROMPT  # byte for byte
     assert prompt_sha() == PROMPT_SHA == PROMPT_SHA_002
@@ -620,3 +635,18 @@ def test_report_counts_only_the_current_text_of_each_fixture(tmp_path: Path) -> 
     assert [f["fixture"] for f in rep["fixtures"]] == ["F7-senza-guidance"]
     assert rep["fixtures"][0]["ok"] and len(rep["fixtures_superseded"]) == 1
     assert rep["cost_usd"]["fixtures"] == pytest.approx(2 * 0.056)  # both runs were paid
+
+
+def test_a_failed_rerun_of_the_same_fixture_text_is_never_ignored(tmp_path: Path) -> None:
+    from fxnext.ai.hb.cli_hb import report
+
+    f7 = {f.fixture_id: f for f in FIXTURES}["F7-senza-guidance"]
+    null = _comp(None, reason="no guidance")
+    good = _answer(forward_guidance_change=null, dissent=null)
+    bad = _answer(forward_guidance_change=_comp(0, ["Committee"], ["Committee"]), dissent=null)
+    for ans in (good, bad, good):  # passes, fails, passes again: still failed
+        measure(fixture_pair(f7), tmp_path, FakeJudge([ans]), lambda: T0, "fixture")
+    rep = report(tmp_path)
+    (row,) = rep["fixtures"]
+    assert len(row["runs"]) == 3 and not row["ok"] and rep["fixtures_ok"].startswith("0/")
+    assert not rep["criteria"]["fixtures"]

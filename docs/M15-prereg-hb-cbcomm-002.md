@@ -1,6 +1,6 @@
-# hb-cbcomm-002 — Specifica e pre-registrazione (BOZZA, da congelare)
+# hb-cbcomm-002 — Specifica e pre-registrazione CONGELATA
 
-Stato: **bozza**. Si congela con l'approvazione di Giacomo; da quel momento ogni cambiamento richiede un nuovo ID e lo sha256 del file va depositato accanto (`.sha256`). Sostituisce `hb-cbcomm-001`, congelato e collaudato ma **mai avviato** (archivio: `docs/M15-hb-cbcomm-001-archivio.md`). Separata da M7 e dall'execution; solo eventi futuri; nessun dato holdout; nessun download storico pluriennale; nessun rendimento osservato usato per calibrare il prompt.
+Congelata il 2026-12-09 10:02 UTC con l'approvazione di Giacomo del 2026-12-09 10:01 UTC ("Mantieni congelati prompt e protocollo hb-cbcomm-002"). Non modificare: ogni cambiamento richiede un nuovo ID. Lo sha256 di questo file è in `M15-prereg-hb-cbcomm-002.md.sha256`. Non ancora attivo: l'avvio richiede tutti i criteri della sezione 10 e l'approvazione operativa di Giacomo. Sostituisce `hb-cbcomm-001`, congelato e collaudato ma **mai avviato** (archivio: `docs/M15-hb-cbcomm-001-archivio.md`). Separata da M7 e dall'execution; solo eventi futuri; nessun dato holdout; nessun download storico pluriennale; nessun rendimento osservato usato per calibrare il prompt.
 
 ## 0. Delta rispetto a 001
 
@@ -206,7 +206,9 @@ Un record non viene mai riscritto.
 | F8 incompleto | corrente troncato a metà, precedente con "for longer" | FG null |
 | F9 guidance rimossa | corrente completo senza la frase "for longer" del precedente | FG < 0 |
 
-**Correzione di F7 (9/12/2026, prima del congelamento).** Nella prima prova delle fixture F7 ha dato FG 0 (valido, 4/4 citazioni) invece di null. È un errore della fixture, non del prompt: i due testi contenevano ancora "The Committee will continue reducing its holdings of securities." (guidance sul bilancio, che la voce 4 include) e "…will continue to monitor the implications of incoming information…", quindi c'era guidance citabile e invariata e 0 era la risposta corretta secondo la rubrica. F7 ora toglie da entrambi i testi queste due frasi e ogni altra frase sul percorso futuro di tassi o bilancio. Prompt e `PROMPT_SHA` invariati. Il run di F7 con il testo vecchio resta nell'archivio; il report conta per ogni fixture solo l'ultimo run fatto con il testo attuale (confrontato con il messaggio archiviato) e lo elenca a parte, mentre il costo comprende tutti i run.
+**Correzione di F7 (9/12/2026, prima del congelamento).** Nella prima prova delle fixture F7 ha dato FG 0 (valido, 4/4 citazioni) invece di null. È un errore della fixture, non del prompt: i due testi contenevano ancora "The Committee will continue reducing its holdings of securities." (guidance sul bilancio, che la voce 4 include) e "…will continue to monitor the implications of incoming information…", quindi c'era guidance citabile e invariata e 0 era la risposta corretta secondo la rubrica. F7 ora toglie da entrambi i testi queste due frasi e ogni altra frase sul percorso futuro di tassi o bilancio. Prompt e `PROMPT_SHA` invariati. Il run di F7 con il testo vecchio resta nell'archivio, elencato a parte come superato e non contato; il costo comprende tutti i run.
+
+**Regola di conteggio delle fixture.** Contano **tutti** i run fatti con il testo attuale della fixture (riconosciuti confrontando il messaggio archiviato): una fixture è superata solo se ogni suo run con il testo attuale dà l'esito atteso, quindi rilanciare lo stesso testo non può scegliere l'esito. Le citazioni si contano su tutti questi run. I run di versioni precedenti del testo restano nell'archivio, elencati e mai contati.
 
 I risultati del collaudo di 001 non contano per 002: il report usa solo i run con ID `hb-cbcomm-002` e lo sha del prompt di 002.
 

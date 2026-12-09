@@ -95,25 +95,34 @@ def report(out: Path) -> dict[str, Any]:
             superseded.append({"fixture": r.get("pair_id"), "run_id": r.get("run_id")})
             continue
         fx_runs.append(r)
-    latest = {str(r.get("pair_id")): r for r in fx_runs}  # one run per fixture: the last
-    for r in latest.values():
-        fx = fx_by_id.get(str(r.get("pair_id")))
-        comps = r.get("components") or {}
+    # every run with the current text counts: a fixture passes only if all of them
+    # give the expected result (rerunning until it passes is not possible)
+    by_fixture: dict[str, list[dict[str, Any]]] = {}
+    for r in fx_runs:
+        by_fixture.setdefault(str(r.get("pair_id")), []).append(r)
+    for fid, runs in by_fixture.items():
+        fx = fx_by_id[fid]
+        rows = []
+        for r in runs:
+            comps = r.get("components") or {}
+            rows.append(
+                {
+                    "run_id": r.get("run_id"),
+                    "status": r.get("status"),
+                    "checks": {
+                        name: {
+                            "expected": exp,
+                            "value": comps.get(name, {}).get("value"),
+                            "direction": comps.get(name, {}).get("direction"),
+                            "status": comps.get(name, {}).get("status"),
+                        }
+                        for name, exp in fx.checks
+                    },
+                    "ok": r.get("status") == "ok" and fixture_ok(fx, comps),
+                }
+            )
         fixtures.append(
-            {
-                "fixture": r.get("pair_id"),
-                "status": r.get("status"),
-                "checks": {
-                    name: {
-                        "expected": exp,
-                        "value": comps.get(name, {}).get("value"),
-                        "direction": comps.get(name, {}).get("direction"),
-                        "status": comps.get(name, {}).get("status"),
-                    }
-                    for name, exp in (fx.checks if fx else ())
-                },
-                "ok": bool(fx and r.get("status") == "ok" and fixture_ok(fx, comps)),
-            }
+            {"fixture": fid, "runs": rows, "ok": bool(rows) and all(x["ok"] for x in rows)}
         )
     reps = _runs(out, "repeat")
     values: dict[str, list[int | None]] = {}
@@ -127,7 +136,7 @@ def report(out: Path) -> dict[str, Any]:
         for c in (r.get("components") or {}).values():
             comp_status[c.get("status", "?")] = comp_status.get(c.get("status", "?"), 0) + 1
     rep = repeatability(values)
-    quotes = quote_summary(list(latest.values()) + reps)
+    quotes = quote_summary(fx_runs + reps)
     cost_fx = sum(float(r.get("cost_usd") or 0) for r in _runs(out, "fixture"))  # all paid
     cost_rep = sum(float(r.get("cost_usd") or 0) for r in reps)
     ok_fx = sum(f["ok"] for f in fixtures)
