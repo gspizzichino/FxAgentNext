@@ -191,6 +191,21 @@ def _text(guidance: str, vote: str = V_UNANIMOUS) -> str:
     return " ".join(_BASE.format(guidance=guidance, vote=vote).split())
 
 
+# F7: no sentence about the future path of rates or balance sheet in either text.
+# Corrected on 2026-12-09: the first version kept "will continue reducing its holdings
+# of securities" (balance-sheet guidance, item 4 of the prompt) and "will continue to
+# monitor ...", so the model rightly answered 0. Prompt unchanged.
+NO_GUIDANCE = (
+    _text("", "")
+    .replace(" The Committee will continue reducing its holdings of securities.", "")
+    .replace(
+        " In assessing the appropriate stance of monetary policy, the Committee will "
+        "continue to monitor the implications of incoming information for the economic "
+        "outlook.",
+        "",
+    )
+)
+
 # The CURRENT text stops in the middle of the statement: incomplete, not a removal.
 TRUNCATED = _text(G_NEUTRAL)[: _text(G_NEUTRAL).index("Inflation has moved up") + 22]
 
@@ -225,8 +240,8 @@ FIXTURES = (
     Fixture("F6-illeggibile", GARBLED, _text(G_NEUTRAL), ((FG, "null"),)),
     Fixture(
         "F7-senza-guidance",
-        _text("", ""),
-        _text("", ""),
+        NO_GUIDANCE,
+        NO_GUIDANCE,
         ((FG, "null"), ("dissent", "null")),
     ),
     Fixture("F8-incompleto", TRUNCATED, _text(G_HOLD_LONGER), ((FG, "null"),)),
@@ -358,6 +373,7 @@ def quote_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
 
 __all__ = [
     "FIXTURES",
+    "NO_GUIDANCE",
     "QUOTA",
     "QUOTE_MIN_SECONDARY",
     "Fixture",

@@ -202,9 +202,11 @@ Un record non viene mai riscritto.
 | F4 più espansivo | tagli indicati, un dissenziente per un taglio | FG < 0; dissenso ≥ 1 con direzione −1 |
 | F5 tolta la restrizione | "for longer" sostituito da guidance neutra | FG < 0 |
 | F6 illeggibile | corrente illeggibile | FG null |
-| F7 senza guidance | nessuna guidance e nessun voto in entrambi | FG null; dissenso null |
+| F7 senza guidance | nessuna frase sul percorso futuro di tassi o bilancio e nessun voto, in entrambi | FG null; dissenso null |
 | F8 incompleto | corrente troncato a metà, precedente con "for longer" | FG null |
 | F9 guidance rimossa | corrente completo senza la frase "for longer" del precedente | FG < 0 |
+
+**Correzione di F7 (9/12/2026, prima del congelamento).** Nella prima prova delle fixture F7 ha dato FG 0 (valido, 4/4 citazioni) invece di null. È un errore della fixture, non del prompt: i due testi contenevano ancora "The Committee will continue reducing its holdings of securities." (guidance sul bilancio, che la voce 4 include) e "…will continue to monitor the implications of incoming information…", quindi c'era guidance citabile e invariata e 0 era la risposta corretta secondo la rubrica. F7 ora toglie da entrambi i testi queste due frasi e ogni altra frase sul percorso futuro di tassi o bilancio. Prompt e `PROMPT_SHA` invariati. Il run di F7 con il testo vecchio resta nell'archivio; il report conta per ogni fixture solo l'ultimo run fatto con il testo attuale (confrontato con il messaggio archiviato) e lo elenca a parte, mentre il costo comprende tutti i run.
 
 I risultati del collaudo di 001 non contano per 002: il report usa solo i run con ID `hb-cbcomm-002` e lo sha del prompt di 002.
 

@@ -493,6 +493,8 @@ def test_fixture_rules() -> None:
     assert pair.current == pair.previous and "unanimous" in pair.current
     f7 = by["F7-senza-guidance"]
     assert "unanimous" not in f7.current and "Committee expects" not in f7.current
+    for path_sentence in ("holdings of securities", "continue to monitor", "will "):
+        assert path_sentence not in f7.current and path_sentence not in f7.previous
     f8, f9 = by["F8-incompleto"], by["F9-guidance-rimossa"]
     assert f8.current == TRUNCATED and f9.current.startswith(TRUNCATED)  # cut, not removed
     assert "for longer" in f9.previous and "for longer" not in f9.current
@@ -601,3 +603,20 @@ def test_no_invented_time_and_unverifiable_delay_is_excluded(tmp_path: Path) -> 
     late = {**sec, "available_at": "2026-12-17T19:16:00+00:00"}
     assert primary_exclusion(late) == "ritardo oltre 6 ore"
     assert primary_exclusion({**sec}) == "tempi mancanti"
+
+
+def test_report_counts_only_the_current_text_of_each_fixture(tmp_path: Path) -> None:
+    from fxnext.ai.hb.cli_hb import report
+
+    by = {f.fixture_id: f for f in FIXTURES}
+    f7 = by["F7-senza-guidance"]
+    null = _comp(None, reason="no guidance")
+    ans = _answer(forward_guidance_change=null, dissent=null)
+    old = Pair(f7.fixture_id, "fed", "decision", "old text", "old text", "")
+    judge = FakeJudge([ans, ans])
+    measure(old, tmp_path, judge, lambda: T0, "fixture")  # earlier version of F7
+    measure(fixture_pair(f7), tmp_path, judge, lambda: T0, "fixture")
+    rep = report(tmp_path)
+    assert [f["fixture"] for f in rep["fixtures"]] == ["F7-senza-guidance"]
+    assert rep["fixtures"][0]["ok"] and len(rep["fixtures_superseded"]) == 1
+    assert rep["cost_usd"]["fixtures"] == pytest.approx(2 * 0.056)  # both runs were paid

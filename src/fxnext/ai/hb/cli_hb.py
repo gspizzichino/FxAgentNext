@@ -31,6 +31,8 @@ def add_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None
         q.add_argument("--cap-usd", type=float, default=10.0)
         if name == "repeat":
             q.add_argument("--runs", type=int, default=3)
+        if name == "fixtures":
+            q.add_argument("--only", nargs="*", default=None, help="fixture ids (default: all)")
         if name == "fetch-extra":
             q.add_argument("--year", type=int, default=datetime.now(tz=UTC).year)
             q.add_argument("--since", default="2025-12-01")
@@ -63,6 +65,19 @@ def _runs(out: Path, purpose: str) -> list[dict[str, Any]]:
     ]
 
 
+def _same_fixture(out: Path, rec: dict[str, Any], fx: Any) -> bool:
+    """Was this run made with the current text of the fixture? (archived message)"""
+
+    from fxnext.ai.hb.collaudo import fixture_pair
+    from fxnext.ai.hb.measure import user_message
+
+    try:
+        saved = json.loads((out / str(rec["input_file"])).read_text(encoding="utf-8"))
+    except (KeyError, OSError, ValueError):
+        return False
+    return bool(saved.get("user_message") == user_message(fixture_pair(fx)))
+
+
 def report(out: Path) -> dict[str, Any]:
     """Acceptance summary from the archive (section 10, points 2, 3 and 5)."""
 
@@ -71,8 +86,17 @@ def report(out: Path) -> dict[str, Any]:
 
     fx_by_id = {f.fixture_id: f for f in FIXTURES}
     fixtures: list[dict[str, Any]] = []
-    fx_runs = _runs(out, "fixture")
-    for r in fx_runs:
+    superseded: list[dict[str, Any]] = []
+    fx_runs = []
+    for r in _runs(out, "fixture"):
+        fx = fx_by_id.get(str(r.get("pair_id")))
+        if fx is None or not _same_fixture(out, r, fx):
+            # a run of an earlier version of the fixture: kept, listed, never counted
+            superseded.append({"fixture": r.get("pair_id"), "run_id": r.get("run_id")})
+            continue
+        fx_runs.append(r)
+    latest = {str(r.get("pair_id")): r for r in fx_runs}  # one run per fixture: the last
+    for r in latest.values():
         fx = fx_by_id.get(str(r.get("pair_id")))
         comps = r.get("components") or {}
         fixtures.append(
@@ -103,8 +127,8 @@ def report(out: Path) -> dict[str, Any]:
         for c in (r.get("components") or {}).values():
             comp_status[c.get("status", "?")] = comp_status.get(c.get("status", "?"), 0) + 1
     rep = repeatability(values)
-    quotes = quote_summary(fx_runs + reps)
-    cost_fx = sum(float(r.get("cost_usd") or 0) for r in fx_runs)
+    quotes = quote_summary(list(latest.values()) + reps)
+    cost_fx = sum(float(r.get("cost_usd") or 0) for r in _runs(out, "fixture"))  # all paid
     cost_rep = sum(float(r.get("cost_usd") or 0) for r in reps)
     ok_fx = sum(f["ok"] for f in fixtures)
     criteria = {
@@ -119,6 +143,7 @@ def report(out: Path) -> dict[str, Any]:
         "prompt_sha": PROMPT_SHA,
         "fixtures": fixtures,
         "fixtures_ok": f"{ok_fx}/{len(FIXTURES)}",
+        "fixtures_superseded": superseded,
         "repeat": rep,
         "repeat_runs": len(reps),
         "schema_valid": f"{schema_ok}/{len(reps)}",
@@ -175,7 +200,14 @@ def main(args: argparse.Namespace) -> int:
     if args.hb_cmd == "fixtures":
         from fxnext.ai.hb.collaudo import FIXTURES, fixture_pair
 
+        only = set(getattr(args, "only", None) or [])
+        unknown = only - {f.fixture_id for f in FIXTURES}
+        if unknown:
+            print("fixture sconosciute: " + ", ".join(sorted(unknown)), file=sys.stderr)
+            return 2
         for fx in FIXTURES:
+            if only and fx.fixture_id not in only:
+                continue
             rec = measure(fixture_pair(fx), args.out, judge, _now, "fixture", args.cap_usd)
             print(
                 f"{fx.fixture_id}: {rec['status']} "
