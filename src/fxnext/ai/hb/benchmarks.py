@@ -130,7 +130,9 @@ class RateExpectation:
 
 
 def _pct(value: Any) -> float | None:
-    m = re.fullmatch(r"\s*(-?\d+(?:\.\d+)?)\s*%\s*", str(value or ""))
+    # the calendar writes some BoJ forecasts as "<1.50%": read as 1.50 (decision of
+    # Giacomo, 29/12/2026, docs/M15-hb-cbcomm-002-decisioni.md, item 3)
+    m = re.fullmatch(r"\s*<?\s*(-?\d+(?:\.\d+)?)\s*%\s*", str(value or ""))
     return float(m.group(1)) if m else None
 
 

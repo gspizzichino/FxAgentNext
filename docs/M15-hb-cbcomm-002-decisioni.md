@@ -41,3 +41,23 @@ saltare i suoi giri). Dal 1/1/2027 il tetto torna 10 $.
 dicembre 2026 su decisione di Giacomo. Le altre parti restano: costo dei test di
 ripetibilità sotto 5 $ (controllato da `hb report`/`hb activate`) e costo atteso a regime
 sotto 1 $/mese. Coppie: `hb-collaudo/news-2026-12-29` (scelte prima di qualunque chiamata).
+
+## 3. Previsione BoJ scritta "<1.50%" (29/12/2026)
+
+**Caso.** Per la BoJ del 18/12/2026 il calendario Forex Factory riporta la previsione come
+"<1.50%" (e il precedente "<1.25%"). Il lettore della previsione (`benchmarks._pct`)
+accettava solo numeri con "%", quindi la previsione risultava mancante.
+
+**Decisione di Giacomo, 29/12/2026 11:30 UTC** ("procedi con i punti 1 e 2", sulla
+proposta di leggere "<1.50%" come 1,50): il simbolo "<" davanti al numero si ignora e la
+previsione vale il numero scritto.
+
+**Effetto.** Solo il lettore della previsione; nessun cambio a prompt, soglie o regole.
+
+## 4. Istantanea del calendario prima delle decisioni BoJ (29/12/2026)
+
+La regola congelata usa solo istantanee del calendario dello stesso giorno UTC
+dell'evento e precedenti alla pubblicazione. La BoJ pubblica verso le 03:00 UTC, prima
+di qualunque salvataggio del calendario della giornata. Su decisione di Giacomo (stesso
+messaggio) si aggiunge un salvataggio del calendario alle 00:30 UTC circa. La regola non
+cambia: cambia solo quando archiviamo.

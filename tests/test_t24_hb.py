@@ -325,6 +325,28 @@ def test_rate_forecast_is_the_one_archived_before_publication(tmp_path: Path) ->
     assert rate_expectation(root, "USD", pub).actual is None  # no actual from the calendar
 
 
+def test_boj_forecast_written_with_less_than_is_read_as_the_number(tmp_path: Path) -> None:
+    # the calendar wrote "<1.50%" for the BoJ of 18/12/2026 (decision 3 of 29/12/2026)
+    root = tmp_path / "news"
+    pub = datetime(2026, 12, 18, 2, 53, tzinfo=UTC)
+    ev_ = [
+        {
+            "country": "JPY",
+            "title": "BOJ Policy Rate",
+            "date": "2026-12-17T21:53:00-05:00",
+            "forecast": "<1.50%",
+            "previous": "<1.25%",
+        }
+    ]
+    store(root, Snapshot("calendar", "u", 200, json.dumps(ev_).encode()), pub - timedelta(hours=2))
+    text = (
+        "The Bank will encourage the uncollateralized overnight call rate to remain "
+        "at around 1.5 percent."
+    )
+    exp = rate_expectation(root, "JPY", pub, text)
+    assert exp.forecast == 1.5 and exp.actual == 1.5
+
+
 def test_decided_rate_is_the_rate_the_calendar_forecasts() -> None:
     fed = (
         "The Committee decided to raise the target range for the federal funds rate by 1/4 "
