@@ -220,6 +220,13 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="read again with the v2 extractor every central bank text the v1 archive knows",
     )
+    p.add_argument(
+        "--cb-feed-history-since",
+        type=_dt,
+        default=None,
+        help="also read documents listed in the feed snapshots archived since this "
+        "UTC time (ISO 8601), for items the live feed no longer lists",
+    )
 
     p = sub.add_parser("notify-test", help="send a Telegram test message")
     p.add_argument("--text", default="FxAgent Next: messaggio di prova. Gli avvisi arrivano qui.")
@@ -522,7 +529,10 @@ def main(argv: list[str] | None = None) -> int:
         from fxnext.news.archive import SOURCES, archive_once
 
         outcomes = archive_once(
-            args.out, tuple(args.source or SOURCES), cb_refetch_known=args.cb_refetch_known
+            args.out,
+            tuple(args.source or SOURCES),
+            cb_refetch_known=args.cb_refetch_known,
+            cb_feed_history_since=args.cb_feed_history_since,
         )
         for name, outcome in outcomes.items():
             print(f"{name}: {outcome}")
