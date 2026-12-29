@@ -23,3 +23,21 @@ resta escluso.
 scelta delle coppie. Le 12 coppie si scelgono con la regola fissa il giorno del
 collaudo, quindi la decisione BoJ del 18/12 entra se è tra le più recenti.
 Nessuna chiamata LLM è stata fatta su questo documento prima di questa decisione.
+
+## 2. Collaudo il 29/12/2026, oltre il tetto di dicembre (29/12/2026)
+
+**Caso.** Il criterio 6 chiede che il collaudo stia nel tetto unico di 10 $/mese
+condiviso con l'AI in ombra. A dicembre erano già spesi 6,69 $ e il collaudo costa circa
+4,2–4,5 $. Il 9/12 Giacomo aveva chiesto niente chiamate H-B a dicembre e il collaudo il
+2 gennaio.
+
+**Decisione di Giacomo, 29/12/2026 11:12–11:13 UTC:** "ma possiamo accettare per una
+volta uno sforamento del budget? Tanto non è che sposti molto" e "tanto tutto quello che
+succederà dopo dipenderà dall'esito di questo test". Il collaudo si fa il 29/12 con il
+tetto alzato una volta a 11,6 $ per dicembre (anche per l'AI v2 fino al 31/12, per non
+saltare i suoi giri). Dal 1/1/2027 il tetto torna 10 $.
+
+**Effetto.** La parte del criterio 6 "dentro il tetto unico di 10 $/mese" è derogata per
+dicembre 2026 su decisione di Giacomo. Le altre parti restano: costo dei test di
+ripetibilità sotto 5 $ (controllato da `hb report`/`hb activate`) e costo atteso a regime
+sotto 1 $/mese. Coppie: `hb-collaudo/news-2026-12-29` (scelte prima di qualunque chiamata).
