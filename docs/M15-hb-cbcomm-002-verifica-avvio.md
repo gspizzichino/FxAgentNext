@@ -51,7 +51,7 @@ sono in `data/ai/hb-cbcomm-002-falliti-2026-12-29/` sul PC e non sono contati.
 
 ## Attivazione
 
-Un'attivazione fatta il 29/12 alle 12:41, prima di questa PR, è stata sospesa alle 12:45 senza
+Un'attivazione fatta il 29/12 alle 12:41, prima di questa PR, è stata sospesa pochi minuti dopo senza
 alcun evento raccolto (file rinominato in `series.json.sospeso-2026-12-29`). L'attivazione valida è
 quella fatta dopo la pubblicazione di questa verifica: la sua data è in
 `data/ai/hb-cbcomm-002/series.json` e fa partire i 24 mesi.
