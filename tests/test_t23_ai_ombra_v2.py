@@ -373,6 +373,53 @@ def test_archive_v2_reads_minutes_pdf_and_never_twice(tmp_path: Path) -> None:
     assert all("feeds" in u or "rss" in u for u in web.calls)  # only the feeds
 
 
+def test_boj_rate_change_statement_is_a_decision_its_reference_is_not() -> None:
+    # 18/12/2026: when the rate changes the BoJ does not title it "Statement on ..."
+    url = "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261218a.pdf"
+    title = "Change in the Guideline for Money Market Operations"
+    assert cbdocs.classify("boj", title, url) == "decision"
+    ref = "(Reference) Change in the Guideline for Money Market Operations (December 2026 MPM)"
+    assert cbdocs.classify("boj", ref, url.replace("a.pdf", "b.pdf")) is None
+    assert cbdocs.classify("boj", "Statement on Monetary Policy", url) == "decision"
+
+
+BOJ_DEC = "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261218a.pdf"
+BOJ_FEED_DEC = b"""<?xml version="1.0"?><rss version="2.0"><channel>
+<item><title>(Reference) Change in the Guideline for Money Market Operations
+ (December 2026 MPM)</title>
+<link>http://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261218b.pdf</link>
+<pubDate>Fri, 18 Dec 2026 11:53:00 +0900</pubDate></item>
+<item><title>Change in the Guideline for Money Market Operations</title>
+<link>http://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261218a.pdf</link>
+<pubDate>Fri, 18 Dec 2026 11:53:00 +0900</pubDate></item></channel></rss>"""
+
+
+def test_feed_history_recovers_an_item_the_live_feed_dropped(tmp_path: Path) -> None:
+    web = FakeWeb()
+    feed = "https://www.boj.or.jp/en/rss/whatsnew.xml"
+    received = datetime(2026, 12, 18, 3, 1, tzinfo=UTC)
+    store(tmp_path, Snapshot("cb-feed-boj", feed, 200, BOJ_FEED_DEC), received)
+    web.pages[BOJ_DEC] = (200, _pdf("The Bank decided to raise the policy interest rate."))
+    later = datetime(2026, 12, 29, 11, 0, tzinfo=UTC)
+    # the live feed (BOJ_FEED) no longer lists it: a normal run does not see it
+    a2.archive_banks_v2(tmp_path, web, lambda: later, ("boj",))
+    assert BOJ_DEC not in web.calls
+    a2.archive_banks_v2(tmp_path, web, lambda: later, ("boj",), feed_history_since=received)
+    recs = [r for r in _v2(tmp_path) if r["doc_url"] == BOJ_DEC]
+    assert len(recs) == 1
+    rec = recs[0]
+    assert rec["doc_type"] == "decision" and rec["found_via"] == "feed-archive"
+    assert rec["published_at"] == "2026-12-18T02:53:00+00:00"
+    assert not any(u.endswith("k261218b.pdf") for u in web.calls)  # the reference is skipped
+    # snapshots older than the date are ignored
+    other = tmp_path / "other"
+    store(other, Snapshot("cb-feed-boj", feed, 200, BOJ_FEED_DEC), received)
+    a2.archive_banks_v2(
+        other, web, lambda: later, ("boj",), feed_history_since=received + timedelta(days=1)
+    )
+    assert not [r for r in _v2(other) if r["doc_url"] == BOJ_DEC]
+
+
 def test_refetch_writes_a_new_version_only_when_text_changes(tmp_path: Path) -> None:
     web = FakeWeb()
     a2.archive_banks_v2(tmp_path, web, lambda: T0, ("fed",))

@@ -181,6 +181,7 @@ def archive_once(
     env: Mapping[str, str] | None = None,
     now: Callable[[], datetime] = lambda: datetime.now(tz=UTC),
     cb_refetch_known: bool = False,
+    cb_feed_history_since: datetime | None = None,
 ) -> dict[str, str]:
     """Fetch every source once. Returns {source: "saved" | "unchanged" | "error: ..."}.
 
@@ -204,7 +205,13 @@ def archive_once(
 
                 for code, outcome in archive_banks(root, get, now).items():
                     result[f"centralbanks/{code}"] = outcome
-                v2 = archive_banks_v2(root, get, now, refetch_known=cb_refetch_known)
+                v2 = archive_banks_v2(
+                    root,
+                    get,
+                    now,
+                    refetch_known=cb_refetch_known,
+                    feed_history_since=cb_feed_history_since,
+                )
                 for code, outcome in v2.items():
                     result[f"centralbanks-v2/{code}"] = outcome
                 continue

@@ -66,7 +66,7 @@ class Candidate:
     title: str
     url: str
     published: str  # as given by the source
-    found_via: str  # feed | ecb-index | v1-archive
+    found_via: str  # feed | ecb-index | v1-archive | feed-archive
     published_precision: str = "second"  # second | day
 
 
@@ -135,6 +135,30 @@ def v1_candidates(root: Path) -> list[Candidate]:
             "v1-archive",
         )
     return list(seen.values())
+
+
+def feed_history_candidates(root: Path, banks: tuple[str, ...], since: datetime) -> list[Candidate]:
+    """Items of the feed snapshots already archived (``cb-feed-<bank>``) since ``since``.
+
+    For documents the classification used to miss and that the live feed no longer
+    lists: the item is taken from what we received at the time, the document is read now.
+    """
+
+    out: list[Candidate] = []
+    for code in banks:
+        bank = BANKS[code]
+        for rec in _records(root, f"cb-feed-{code}"):
+            if rec.get("http_status") != 200 or not isinstance(rec.get("body"), str):
+                continue
+            try:
+                at = datetime.fromisoformat(str(rec.get("received_at")))
+            except ValueError:
+                continue
+            if at < since:
+                continue
+            for item in parse_feed(bank, str(rec["body"]).encode("utf-8")):
+                out.append(Candidate(code, item.title, item.url, item.published, "feed-archive"))
+    return out
 
 
 # ---------------------------------------------------------------- ECB index pages
@@ -271,12 +295,15 @@ def archive_banks_v2(
     *,
     refetch_known: bool = False,
     feeds: dict[str, bytes] | None = None,
+    feed_history_since: datetime | None = None,
 ) -> dict[str, str]:
     """Read the new monetary policy documents of each bank. Outcome per bank.
 
     ``feeds`` lets the caller pass the feed bodies it has just stored (v1 run),
     so a feed is downloaded once per run. ``refetch_known`` reads again, with the
     v2 extractor, every document the v1 archive knew (one-off backfill).
+    ``feed_history_since`` also looks at the feed snapshots archived since then, for
+    documents the live feed no longer lists (one-off recovery).
     """
 
     known = known_documents(root)
@@ -310,6 +337,10 @@ def archive_banks_v2(
             _ecb_index_mark(root, at)
         except SourceError as exc:
             out["ecb"] = f"error: indice BCE {exc}"
+    if feed_history_since is not None:
+        for cand in feed_history_candidates(root, banks, feed_history_since):
+            if cand.bank in cands and cand.bank not in out:
+                cands[cand.bank].append(cand)
     if refetch_known:
         for cand in v1_candidates(root):
             if cand.bank in cands:
@@ -356,6 +387,7 @@ __all__ = [
     "Candidate",
     "archive_banks_v2",
     "ecb_index_candidates",
+    "feed_history_candidates",
     "known_documents",
     "read_document",
     "recent_failures",
