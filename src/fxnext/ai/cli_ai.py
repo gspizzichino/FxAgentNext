@@ -151,7 +151,7 @@ def _main_v2(args: argparse.Namespace, now) -> int:  # type: ignore[no-untyped-d
             if r.get("error"):
                 line += f"  {r['error']}"
             print(line)
-        print(f"Spesa del mese (v1+v2): {month_spend_all(args.out, now()):.2f} $")
+        print(f"Spesa del mese condivisa (v1+v2+H-B): {month_spend_all(args.out, now()):.2f} $")
         return 0
     if args.ai_cmd == "preview":
         return _preview_v2(args, now)

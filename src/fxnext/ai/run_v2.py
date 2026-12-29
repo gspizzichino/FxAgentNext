@@ -84,9 +84,11 @@ def activate(out: Path, model: str, now: datetime) -> dict[str, Any]:
 
 
 def month_spend_all(out: Path, now: datetime) -> float:
-    """Spending of v1 and v2 together: the monthly cap is one."""
+    """Spending of v1, v2 and every H-B id (hb-cbcomm-*) together: the monthly cap is one."""
 
-    return AiStore(out).month_spend_usd(now) + AiStore(series_root(out)).month_spend_usd(now)
+    hb = sorted(p for p in out.glob("hb-cbcomm-*") if p.is_dir()) if out.is_dir() else []
+    roots = (out, series_root(out), *hb)  # H-B files, not its code
+    return sum(AiStore(root).month_spend_usd(now) for root in roots)
 
 
 def _save_snapshot(out: Path, rec: dict[str, Any], ctx: Context, user: str) -> Path:
@@ -199,7 +201,7 @@ def run_once_v2(
     if spent + worst > cap_usd:
         return finish(
             "skipped",
-            f"tetto di spesa: spesi {spent:.2f} $ questo mese (v1+v2), la chiamata può costare "
+            f"tetto di spesa: spesi {spent:.2f} $ questo mese (v1+v2+H-B), la chiamata può costare "
             f"fino a {worst:.2f} $ (tetto {cap_usd:.2f} $)",
         )
     rec["request_sent_at"] = now().astimezone(UTC).isoformat()

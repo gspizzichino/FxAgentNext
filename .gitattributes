@@ -4,3 +4,5 @@ prereg/*.toml text eol=lf
 src/fxnext/research/broker/*.json text eol=lf
 # Frozen pre-registration texts are hashed byte for byte too.
 docs/*-congelato.md text eol=lf
+# Draft pre-registration, hashed when frozen.
+docs/M15-prereg-hb-cbcomm-002.md text eol=lf
