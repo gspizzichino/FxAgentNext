@@ -19,3 +19,16 @@ riga `hb run`), `~/fxnext-avvio.sh` (motore disattivato) e `~/FxAgentNext-ui/scr
 
 Dopo la fusione della PR 24, `~/fxnext-ai` andrà reinstallato da `main` per tornare a un unico
 riferimento.
+
+## Raccolta informativa al 29/12/2026
+
+Archivio `data/news`, un giro ogni 30 minuti (si salva un record solo quando il contenuto cambia):
+
+- 1.363 giri a dicembre; un solo buco oltre 1,5 ore, il 16/12 dalle 16:31 alle 19:15 UTC. Il fermo
+  del motore demo dal 21 al 29/12 non ha toccato la raccolta.
+- Calendario, sentiment, feed BCE, BoE e BoJ e testi delle banche centrali: aggiornati oggi o ieri.
+- Feed Fed: ultimo cambiamento il 09/12 (decisione FOMC); il prossimo atteso è il verbale del 30/12.
+- COT: errori HTTP 503 della CFTC fino al 20/12, poi regolare; ultimo dato salvato il 23/12 (uscita
+  settimanale, spostata dalle feste).
+- Sentiment myfxbook: 51 errori di login, tutti vecchi (dal 21/11); oggi regolare.
+- AI in ombra v2: 18 run su 18 `ok` dal 09/12; H-B attivo dalle 11:45 UTC del 29/12.
