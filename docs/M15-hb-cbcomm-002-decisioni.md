@@ -54,10 +54,26 @@ previsione vale il numero scritto.
 
 **Effetto.** Solo il lettore della previsione; nessun cambio a prompt, soglie o regole.
 
-## 4. Istantanea del calendario prima delle decisioni BoJ (29/12/2026)
+## 4. Istantanea del calendario prima delle decisioni BoJ (29/12/2026): non serve
 
-La regola congelata usa solo istantanee del calendario dello stesso giorno UTC
-dell'evento e precedenti alla pubblicazione. La BoJ pubblica verso le 03:00 UTC, prima
-di qualunque salvataggio del calendario della giornata. Su decisione di Giacomo (stesso
-messaggio) si aggiunge un salvataggio del calendario alle 00:30 UTC circa. La regola non
-cambia: cambia solo quando archiviamo.
+Proposta il 29/12 e approvata da Giacomo, poi **non applicata** perché basata su una
+lettura sbagliata. Il calendario viene già letto ogni 30 minuti (attività "FxAgentNext
+news"), e l'archivio scrive un record nuovo solo quando il contenuto cambia. La notte del
+17-18/12 ogni lettura, fino alle 03:01 UTC, ha dato "unchanged" (`data/news/archive.log`),
+quindi l'ultimo record, del 17/12 15:01 UTC, è quello valido prima della decisione delle
+02:53. Il codice (`rate_expectation`) richiede che sia lo stesso giorno UTC la data
+dell'evento in calendario, non quella del record. Con la decisione 3 la previsione BoJ
+del 18/12 risulta 1,50, uguale al tasso deciso (1,5).
+
+## Criterio 7: esito (29/12/2026)
+
+Prime decisioni con previsione archiviata, su `hb-collaudo/news-2026-12-29`:
+
+| Banca | Pubblicata (UTC) | Previsione | Deciso |
+|---|---|---|---|
+| Fed | 9/12 19:00 | 4,25 | 4,25 |
+| BCE | 17/12 13:15 | 2,90 | 2,90 |
+| BoE | 17/12 12:00 | 4,25 | 4,00 |
+| BoJ | 18/12 02:53 | 1,50 | 1,50 |
+
+Titoli del calendario agganciati per tutte e quattro: criterio 7 superato.
