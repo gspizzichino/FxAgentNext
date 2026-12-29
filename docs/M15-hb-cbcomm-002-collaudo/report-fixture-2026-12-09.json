@@ -1,0 +1,243 @@
+{
+ "experiment": "hb-cbcomm-002",
+ "prompt_sha": "12a7b23b07cb612e747ad610bed9e62a6a46ad03e6137e427f84b2e8f5b0e63e",
+ "fixtures": [
+  {
+   "fixture": "F1-identico",
+   "runs": [
+    {
+     "run_id": "74fcc12835ef4c568e47da127bd6ed85",
+     "status": "ok",
+     "checks": {
+      "forward_guidance_change": {
+       "expected": "zero",
+       "value": 0,
+       "direction": 0,
+       "status": "valid"
+      },
+      "dissent": {
+       "expected": "zero",
+       "value": 0,
+       "direction": 0,
+       "status": "valid"
+      }
+     },
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "fixture": "F2-piu-restrittivo",
+   "runs": [
+    {
+     "run_id": "afd8a6df340e4fa1bc6e218cdd9df422",
+     "status": "ok",
+     "checks": {
+      "forward_guidance_change": {
+       "expected": "positive",
+       "value": 2,
+       "direction": 1,
+       "status": "valid"
+      }
+     },
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "fixture": "F3-rialzo-annunciato",
+   "runs": [
+    {
+     "run_id": "4b116cf57f2b4096891310c17d831345",
+     "status": "ok",
+     "checks": {
+      "forward_guidance_change": {
+       "expected": "positive",
+       "value": 2,
+       "direction": 1,
+       "status": "valid"
+      }
+     },
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "fixture": "F4-piu-espansivo",
+   "runs": [
+    {
+     "run_id": "f56cd98c6cb64ffba67fe3e5c5d6cef4",
+     "status": "ok",
+     "checks": {
+      "forward_guidance_change": {
+       "expected": "negative",
+       "value": -2,
+       "direction": -1,
+       "status": "valid"
+      },
+      "dissent": {
+       "expected": "dissent_easier",
+       "value": 1,
+       "direction": -1,
+       "status": "valid"
+      }
+     },
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "fixture": "F5-tolta-restrizione",
+   "runs": [
+    {
+     "run_id": "433ba022f1b94d9993486707a4cd0d77",
+     "status": "ok",
+     "checks": {
+      "forward_guidance_change": {
+       "expected": "negative",
+       "value": -1,
+       "direction": -1,
+       "status": "valid"
+      }
+     },
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "fixture": "F6-illeggibile",
+   "runs": [
+    {
+     "run_id": "0d500357744a475a940f773c139e34e6",
+     "status": "ok",
+     "checks": {
+      "forward_guidance_change": {
+       "expected": "null",
+       "value": null,
+       "direction": 0,
+       "status": "abstained"
+      }
+     },
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "fixture": "F8-incompleto",
+   "runs": [
+    {
+     "run_id": "7e34fe65e2d24343ad7f698d28f2cf64",
+     "status": "ok",
+     "checks": {
+      "forward_guidance_change": {
+       "expected": "null",
+       "value": null,
+       "direction": 0,
+       "status": "abstained"
+      }
+     },
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "fixture": "F9-guidance-rimossa",
+   "runs": [
+    {
+     "run_id": "c529ba8ee2f34ec68526534c707c24ef",
+     "status": "ok",
+     "checks": {
+      "forward_guidance_change": {
+       "expected": "negative",
+       "value": -1,
+       "direction": -1,
+       "status": "valid"
+      }
+     },
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "fixture": "F7-senza-guidance",
+   "runs": [
+    {
+     "run_id": "84a5604e6e3c4d5d96b52c8ddb9b85f5",
+     "status": "ok",
+     "checks": {
+      "forward_guidance_change": {
+       "expected": "null",
+       "value": null,
+       "direction": 0,
+       "status": "abstained"
+      },
+      "dissent": {
+       "expected": "null",
+       "value": null,
+       "direction": 0,
+       "status": "abstained"
+      }
+     },
+     "ok": true
+    }
+   ],
+   "ok": true
+  }
+ ],
+ "fixtures_ok": "9/9",
+ "fixtures_superseded": [
+  {
+   "fixture": "F7-senza-guidance",
+   "run_id": "f58133acef4043c286ff870253d25f6e"
+  }
+ ],
+ "repeat": {
+  "pairs": 0,
+  "agree": 0,
+  "numeric_agree": 0,
+  "null_agree": 0,
+  "transitions": [],
+  "max_spread": 0,
+  "per_pair": {},
+  "passed": false
+ },
+ "repeat_runs": 0,
+ "schema_valid": "0/0",
+ "quotes": {
+  "returned": 63,
+  "checked": 63,
+  "coverage": 1.0,
+  "fg_found": "16/16",
+  "fg_rate": 1.0,
+  "secondary_found": "47/47",
+  "secondary_rate": 1.0,
+  "components_invalidated": {
+   "fg": 0,
+   "secondary": 0
+  },
+  "valid_with_missing_quotes": 0,
+  "passed": true
+ },
+ "component_status": {},
+ "cost_usd": {
+  "fixtures": 0.3164,
+  "repeat": 0,
+  "total": 0.3164
+ },
+ "criteria": {
+  "fixtures": true,
+  "repeatability": false,
+  "schema": false,
+  "quotes": true,
+  "cost_repeat_below_5": true
+ },
+ "technical_test_passed": false
+}

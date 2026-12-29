@@ -100,7 +100,14 @@ def classify(bank: str, title: str, url: str) -> str | None:
         # the full text and the highlights repeat "The Bank's View": keep that one only
         if low.startswith("highlights of") or "full text" in low:
             return None
+        # "(Reference) ..." is the attachment of a decision, not the decision itself
+        if low.startswith("(reference)"):
+            return None
         if "statement on monetary policy" in low:
+            return "decision"
+        # when the policy rate changes the BoJ titles its statement differently
+        # (e.g. 18/12/2026: "Change in the Guideline for Money Market Operations")
+        if "guideline for money market operations" in low:
             return "decision"
         if "summary of opinions at the monetary policy meeting" in low:
             return "minutes"

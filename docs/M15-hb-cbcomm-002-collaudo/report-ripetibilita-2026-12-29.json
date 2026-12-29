@@ -1,0 +1,394 @@
+{
+ "experiment": "hb-cbcomm-002",
+ "prompt_sha": "12a7b23b07cb612e747ad610bed9e62a6a46ad03e6137e427f84b2e8f5b0e63e",
+ "fixtures": [
+  {
+   "fixture": "F1-identico",
+   "runs": [
+    {
+     "run_id": "74fcc12835ef4c568e47da127bd6ed85",
+     "status": "ok",
+     "checks": {
+      "forward_guidance_change": {
+       "expected": "zero",
+       "value": 0,
+       "direction": 0,
+       "status": "valid"
+      },
+      "dissent": {
+       "expected": "zero",
+       "value": 0,
+       "direction": 0,
+       "status": "valid"
+      }
+     },
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "fixture": "F2-piu-restrittivo",
+   "runs": [
+    {
+     "run_id": "afd8a6df340e4fa1bc6e218cdd9df422",
+     "status": "ok",
+     "checks": {
+      "forward_guidance_change": {
+       "expected": "positive",
+       "value": 2,
+       "direction": 1,
+       "status": "valid"
+      }
+     },
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "fixture": "F3-rialzo-annunciato",
+   "runs": [
+    {
+     "run_id": "4b116cf57f2b4096891310c17d831345",
+     "status": "ok",
+     "checks": {
+      "forward_guidance_change": {
+       "expected": "positive",
+       "value": 2,
+       "direction": 1,
+       "status": "valid"
+      }
+     },
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "fixture": "F4-piu-espansivo",
+   "runs": [
+    {
+     "run_id": "f56cd98c6cb64ffba67fe3e5c5d6cef4",
+     "status": "ok",
+     "checks": {
+      "forward_guidance_change": {
+       "expected": "negative",
+       "value": -2,
+       "direction": -1,
+       "status": "valid"
+      },
+      "dissent": {
+       "expected": "dissent_easier",
+       "value": 1,
+       "direction": -1,
+       "status": "valid"
+      }
+     },
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "fixture": "F5-tolta-restrizione",
+   "runs": [
+    {
+     "run_id": "433ba022f1b94d9993486707a4cd0d77",
+     "status": "ok",
+     "checks": {
+      "forward_guidance_change": {
+       "expected": "negative",
+       "value": -1,
+       "direction": -1,
+       "status": "valid"
+      }
+     },
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "fixture": "F6-illeggibile",
+   "runs": [
+    {
+     "run_id": "0d500357744a475a940f773c139e34e6",
+     "status": "ok",
+     "checks": {
+      "forward_guidance_change": {
+       "expected": "null",
+       "value": null,
+       "direction": 0,
+       "status": "abstained"
+      }
+     },
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "fixture": "F8-incompleto",
+   "runs": [
+    {
+     "run_id": "7e34fe65e2d24343ad7f698d28f2cf64",
+     "status": "ok",
+     "checks": {
+      "forward_guidance_change": {
+       "expected": "null",
+       "value": null,
+       "direction": 0,
+       "status": "abstained"
+      }
+     },
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "fixture": "F9-guidance-rimossa",
+   "runs": [
+    {
+     "run_id": "c529ba8ee2f34ec68526534c707c24ef",
+     "status": "ok",
+     "checks": {
+      "forward_guidance_change": {
+       "expected": "negative",
+       "value": -1,
+       "direction": -1,
+       "status": "valid"
+      }
+     },
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  {
+   "fixture": "F7-senza-guidance",
+   "runs": [
+    {
+     "run_id": "84a5604e6e3c4d5d96b52c8ddb9b85f5",
+     "status": "ok",
+     "checks": {
+      "forward_guidance_change": {
+       "expected": "null",
+       "value": null,
+       "direction": 0,
+       "status": "abstained"
+      },
+      "dissent": {
+       "expected": "null",
+       "value": null,
+       "direction": 0,
+       "status": "abstained"
+      }
+     },
+     "ok": true
+    }
+   ],
+   "ok": true
+  }
+ ],
+ "fixtures_ok": "9/9",
+ "fixtures_superseded": [
+  {
+   "fixture": "F7-senza-guidance",
+   "run_id": "f58133acef4043c286ff870253d25f6e"
+  }
+ ],
+ "repeat": {
+  "pairs": 12,
+  "agree": 11,
+  "numeric_agree": 11,
+  "null_agree": 0,
+  "transitions": [
+   "fed-decision-2026-10-28~fed-decision-2026-09-16",
+   "fed-decision-2026-12-09~fed-decision-2026-10-28"
+  ],
+  "max_spread": 1,
+  "per_pair": {
+   "fed-decision-2026-12-09~fed-decision-2026-10-28": {
+    "values": [
+     -1,
+     0,
+     null
+    ],
+    "numeric_agree": false,
+    "null_agree": false,
+    "agree": false,
+    "transition": true,
+    "spread": 1
+   },
+   "fed-decision-2026-10-28~fed-decision-2026-09-16": {
+    "values": [
+     -1,
+     null,
+     -1
+    ],
+    "numeric_agree": true,
+    "null_agree": false,
+    "agree": true,
+    "transition": true,
+    "spread": 0
+   },
+   "fed-minutes-2026-11-18~fed-minutes-2026-10-07": {
+    "values": [
+     0,
+     1,
+     1
+    ],
+    "numeric_agree": true,
+    "null_agree": false,
+    "agree": true,
+    "transition": false,
+    "spread": 1
+   },
+   "fed-minutes-2026-10-07~fed-minutes-2026-08-19": {
+    "values": [
+     2,
+     2,
+     2
+    ],
+    "numeric_agree": true,
+    "null_agree": false,
+    "agree": true,
+    "transition": false,
+    "spread": 0
+   },
+   "ecb-decision-2026-12-17~ecb-decision-2026-10-29": {
+    "values": [
+     0,
+     0,
+     0
+    ],
+    "numeric_agree": true,
+    "null_agree": false,
+    "agree": true,
+    "transition": false,
+    "spread": 0
+   },
+   "ecb-decision-2026-10-29~ecb-decision-2026-09-10": {
+    "values": [
+     1,
+     1,
+     1
+    ],
+    "numeric_agree": true,
+    "null_agree": false,
+    "agree": true,
+    "transition": false,
+    "spread": 0
+   },
+   "ecb-minutes-2026-11-26~ecb-minutes-2026-07-09": {
+    "values": [
+     2,
+     2,
+     2
+    ],
+    "numeric_agree": true,
+    "null_agree": false,
+    "agree": true,
+    "transition": false,
+    "spread": 0
+   },
+   "boe-decision-2026-12-17~boe-decision-2026-11-05": {
+    "values": [
+     0,
+     1,
+     0
+    ],
+    "numeric_agree": true,
+    "null_agree": false,
+    "agree": true,
+    "transition": false,
+    "spread": 1
+   },
+   "boe-decision-2026-11-05~boe-decision-2026-09-17": {
+    "values": [
+     1,
+     1,
+     1
+    ],
+    "numeric_agree": true,
+    "null_agree": false,
+    "agree": true,
+    "transition": false,
+    "spread": 0
+   },
+   "boj-decision-2026-12-18~boj-decision-2026-10-30": {
+    "values": [
+     0,
+     0,
+     0
+    ],
+    "numeric_agree": true,
+    "null_agree": false,
+    "agree": true,
+    "transition": false,
+    "spread": 0
+   },
+   "boj-decision-2026-10-30~boj-decision-2026-09-18": {
+    "values": [
+     0,
+     0,
+     0
+    ],
+    "numeric_agree": true,
+    "null_agree": false,
+    "agree": true,
+    "transition": false,
+    "spread": 0
+   },
+   "boj-minutes-2026-12-28~boj-minutes-2026-11-10": {
+    "values": [
+     0,
+     0,
+     0
+    ],
+    "numeric_agree": true,
+    "null_agree": false,
+    "agree": true,
+    "transition": false,
+    "spread": 0
+   }
+  },
+  "passed": true
+ },
+ "repeat_runs": 36,
+ "schema_valid": "36/36",
+ "quotes": {
+  "returned": 628,
+  "checked": 628,
+  "coverage": 1.0,
+  "fg_found": "143/143",
+  "fg_rate": 1.0,
+  "secondary_found": "485/485",
+  "secondary_rate": 1.0,
+  "components_invalidated": {
+   "fg": 0,
+   "secondary": 0
+  },
+  "valid_with_missing_quotes": 0,
+  "passed": true
+ },
+ "component_status": {
+  "valid": 185,
+  "abstained": 31
+ },
+ "cost_usd": {
+  "fixtures": 0.3164,
+  "repeat": 4.2649,
+  "total": 4.5813
+ },
+ "criteria": {
+  "fixtures": true,
+  "repeatability": true,
+  "schema": true,
+  "quotes": true,
+  "cost_repeat_below_5": true
+ },
+ "technical_test_passed": true
+}
