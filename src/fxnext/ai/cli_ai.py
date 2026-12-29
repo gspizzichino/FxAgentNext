@@ -41,6 +41,17 @@ def add_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None
             q.add_argument("--no-telegram", action="store_true")
         if name == "daily":
             q.add_argument("--force", action="store_true", help="run even if done today")
+    q = ai.add_parser(
+        "check",
+        help="periodic control of collection, H-B events, spending and integrity (no model call)",
+    )
+    q.add_argument("--news", type=Path, default=Path("data/news"))
+    q.add_argument("--out", type=Path, default=Path("data/ai"))
+    q.add_argument("--days", type=int, default=7, help="window for continuity and runs")
+    q.add_argument("--repo", type=Path, help="repository folder, to hash the frozen H-B document")
+    q.add_argument(
+        "--telegram", action="store_true", help="send the anomalies, if any, on Telegram"
+    )
 
 
 def _notifier(enabled: bool):  # type: ignore[no-untyped-def]
@@ -77,6 +88,19 @@ def main(args: argparse.Namespace) -> int:
             print(str(exc), file=sys.stderr)
             return 1
         print(f"Serie {info['series']} attivata il {info['started_at']}")
+        return 0
+    if args.ai_cmd == "check":
+        from fxnext.ai.controllo import check, write
+
+        report = check(args.news, args.out, now(), args.days, args.repo)
+        path = write(report, args.out)
+        an = report["anomalies"]
+        print(f"Controllo scritto in {path}: {len(an)} anomalie")
+        for a in an:
+            print(f"- {a}")
+        notify = _notifier(args.telegram)
+        if notify is not None and an:
+            notify("FxAgent Next, controllo raccolta:\n" + "\n".join(f"- {a}" for a in an[:15]))
         return 0
     if getattr(args, "series", "v1") == "v2":
         return _main_v2(args, now)
